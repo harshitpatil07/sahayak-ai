@@ -1,0 +1,16 @@
+
+{
+  "name": "Sahayak AI — Care, Dignity & Independence",
+  "short_name": "Sahayak AI",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF8F5",
+  "theme_color": "#0F766E",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/2966/2966327.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
