@@ -313,5 +313,37 @@ Return ONLY valid JSON:
         print("FULL ERROR:", repr(e))
         return jsonify({"error": str(e)}), 500
 
+@app.route("/api/chat", methods=["POST"])
+def chat():
+    try:
+        data = request.get_json(force=True) or {}
+        message = (data.get("message") or "").strip()
+        language = (data.get("language") or "Hindi").strip()
+        if not message:
+            return jsonify({"reply": "Please ask a question."})
+
+        client = get_groq_client()
+        _, text_model = find_active_models(client)
+
+        system_prompt = (
+            f"You are Sahayak, a warm, empathetic accessibility and health companion in India. "
+            f"Reply in very simple, short, clear {language} (2-3 sentences max) so it is easy to listen to aloud. "
+            f"Do not diagnose medical conditions; remind users to consult a doctor for serious symptoms."
+        )
+        completion = client.chat.completions.create(
+            model=text_model,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": message}
+            ],
+            temperature=0.4,
+            max_tokens=300,
+        )
+        reply = (completion.choices[0].message.content or "").strip()
+        return jsonify({"reply": reply})
+    except Exception as e:
+        print("CHAT ERROR:", repr(e))
+        return jsonify({"error": str(e)}), 500
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=True)
