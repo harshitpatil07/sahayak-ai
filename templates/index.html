@@ -47,7 +47,7 @@
       100% { box-shadow: 0 0 0 0 rgba(15, 118, 110, 0); }
     }
     @media print {
-      header, nav, #sec-buildings, #sec-blind, label, #medicalModeToggle, #ui-disclaimer, #listenMedicalBtn, #whatsappShareBtn, #printCardBtn, #voiceLaunchBar, #helplineStrip, #heroBanner {
+      header, nav, #sec-buildings, #sec-blind, label, #medicalModeToggle, #ui-disclaimer, #listenMedicalBtn, #whatsappShareBtn, #printCardBtn, #voiceLaunchBar, #helplineStrip, #heroBanner, #medLookupBox, #savedHistoryBox {
         display: none !important;
       }
       body {
@@ -286,6 +286,16 @@
           What Is In Front Of Me?
         </button>
 
+        <!-- NEW: Emergency SOS & Continuous Auto-Scan -->
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="sendSOS()" class="py-4 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-base rounded-2xl shadow-sm transition">
+            SOS Location
+          </button>
+          <button id="autoScanBtn" onclick="toggleAutoScan()" class="py-4 bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-base rounded-2xl shadow-sm transition">
+            Auto-Scan: OFF
+          </button>
+        </div>
+
         <div id="navResultBox" class="hidden p-5 rounded-2xl border-2 space-y-2">
           <div class="flex items-center justify-between">
             <span id="navTitle" class="font-extrabold text-lg">Voice Guidance</span>
@@ -318,6 +328,16 @@
         </div>
         <input type="file" accept="image/*" capture="environment" onchange="handleReportUpload(event)" class="hidden" />
       </label>
+
+      <!-- NEW: Voice / Text Medicine Lookup (No Camera Needed) -->
+      <div id="medLookupBox" class="card-surface bg-teal-50 border border-teal-200 rounded-2xl p-4 space-y-2 shadow-sm">
+        <p class="text-xs font-extrabold text-teal-900 uppercase tracking-wide">Quick Medicine Lookup (No Camera Needed)</p>
+        <div class="flex gap-2">
+          <input id="medLookupInput" type="text" placeholder="Type or speak e.g. Paracetamol 500" class="flex-1 px-3 py-2.5 border border-teal-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          <button onclick="startVoiceMedInput()" class="bg-stone-800 hover:bg-stone-900 text-white px-3.5 py-2.5 rounded-xl text-sm font-bold">Mic</button>
+          <button onclick="voiceLookupMedicine()" class="bg-teal-700 hover:bg-teal-800 text-white px-4 py-2.5 rounded-xl text-sm font-bold">Ask</button>
+        </div>
+      </div>
 
       <div id="medicalResultBox" class="hidden space-y-4">
         <div class="card-surface bg-white border border-stone-200 rounded-3xl p-5 shadow-sm space-y-4">
@@ -355,6 +375,15 @@
         <p id="ui-disclaimer" class="text-xs text-stone-500 text-center muted-text px-2">
           Note: Sahayak AI explains reports in simple words to support conversations with your doctor. It does not replace professional medical advice.
         </p>
+      </div>
+
+      <!-- NEW: Local Saved Scan History -->
+      <div id="savedHistoryBox" class="card-surface bg-white border border-stone-200 rounded-3xl p-4 shadow-sm space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="font-extrabold text-sm text-teal-900">Recent Saved Scans</h3>
+          <button onclick="clearScanHistory()" class="text-[11px] font-bold text-stone-500 hover:text-rose-600">Clear</button>
+        </div>
+        <div id="savedHistoryList" class="space-y-2 text-sm"></div>
       </div>
     </section>
 
@@ -466,20 +495,20 @@
       },
       Bengali: {
         tagline: "যত্ন ও স্বাচ্ছন্দ্যের জন্য আপনার সঙ্গী",
-        badge: "রোগী, ডাক্তার ও পরিবারের জন্য সহমর্মিতায় তৈরি",
-        heroTitle: "আপনার বোঝার, স্বাধীনভাবে চলার এবং গুরুত্ব পাওয়ার অধিকার আছে।",
-        heroDesc: "বাড়ি থেকে বেরোনোর আগে র‍্যাম্প দেখা হোক, বাইরে নিরাপদে চলা হোক বা মেডিকেল রিপোর্ট বোঝা হোক—সহায়ক সবসময় আপনার পাশে আছে।",
-        sos: "জরুরি SOS", ambulance: "অ্যাম্বুলেন্স", elder: "বয়স্ক হেল্পলাইন",
-        tabPlaces: "স্থান ও র‍্যাম্প", tabPlacesSub: "যাওয়ার আগে দেখুন",
-        tabBlind: "দৃষ্টিহীন গাইড", tabBlindSub: "ভয়েস পথ সহায়ক",
+        badge: "রোগী, ডাক্তার ও পরিবারের জন্য সহমর্মিতায় তৈরি",
+        heroTitle: "আপনার বোঝার, স্বাধীনভাবে চলার এবং গুরুত্ব পাওয়ার অধিকার আছে।",
+        heroDesc: "বাড়ি থেকে বেরোনোর আগে র‍্যাম্প দেখা হোক, বাইরে নিরাপদে চলা হোক বা মেডিকেল রিপোর্ট বোঝা হোক—সহায়ক সবসময় আপনার পাশে আছে।",
+        sos: "জরুরি SOS", ambulance: "অ্যাম্বুলেন্স", elder: "বয়স্ক হেল্পলাইন",
+        tabPlaces: "স্থান ও র‍্যাম্প", tabPlacesSub: "যাওয়ার আগে দেখুন",
+        tabBlind: "দৃষ্টিহীন গাইড", tabBlindSub: "ভয়েস পথ সহায়ক",
         tabMedical: "রিপোর্ট রিডার", tabMedicalSub: "সহজ স্বাস্থ্য তথ্য",
         searchPlaceholder: "হাসপাতাল, ব্যাংক, বাস স্ট্যান্ড খুঁজুন...", speak: "বলুন", listen: "শুনুন",
-        blindTitle: "পথে আপনার চোখ", blindDesc: "ক্যামেরা সামনে ধরুন এবং সামনের বাধা বা সাইন শুনতে বড় বোতামে চাপুন।",
+        blindTitle: "পথে আপনার চোখ", blindDesc: "ক্যামেরা সামনে ধরুন এবং সামনের বাধা বা সাইন শুনতে বড় বোতামে চাপুন।",
         startCam: "ক্যামেরা গাইড চালু করুন", scanBtn: "আমার সামনে কী আছে?",
-        uploadLabel: "রিপোর্ট আপলোড করুন বা ছবি তুলুন", uploadSub: "আমরা সহজ ভাষায় আপনার রিপোর্টটি বুঝিয়ে দেব।",
+        uploadLabel: "রিপোর্ট আপলোড করুন বা ছবি তুলুন", uploadSub: "আমরা সহজ ভাষায় আপনার রিপোর্টটি বুঝিয়ে দেব।",
         summaryTag: "আপনার স্বাস্থ্য সারসংক্ষেপ", summaryTitle: "সহজ ব্যাখ্যা", listenAgain: "আবার শুনুন",
         questionsTitle: "ডাক্তারকে আপনি যে প্রশ্নগুলো করতে পারেন",
-        disclaimer: "দ্রষ্টব্য: সহায়ক AI রিপোর্ট সহজ ভাষায় বোঝানোর জন্য। এটি ডাক্তারের পরামর্শের বিকল্প নয়।"
+        disclaimer: "দ্রষ্টব্য: সহায়ক AI রিপোর্ট সহজ ভাষায় বোঝানোর জন্য। এটি ডাক্তারের পরামর্শের বিকল্প নয়।"
       },
       Tamil: {
         tagline: "பராமரிப்பு மற்றும் எளிமைக்கான உங்கள் துணை",
@@ -622,6 +651,7 @@
 
     let lastMedicalData = null;
     let currentMedicalMode = "medical";
+    let autoScanTimer = null;
 
     function setMedicalMode(mode) {
       currentMedicalMode = mode;
@@ -827,6 +857,42 @@
       }
     }
 
+    // NEW: Emergency SOS Location Share (WhatsApp + Google Maps)
+    function sendSOS() {
+      if (!navigator.geolocation) {
+        alert("Location is not supported on this device.");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          const msg = encodeURIComponent(`I need help. My current location: https://maps.google.com/?q=${latitude},${longitude}`);
+          window.open(`https://wa.me/?text=${msg}`, "_blank");
+        },
+        () => alert("Please allow Location permission on your phone to share SOS coordinates.")
+      );
+    }
+
+    // NEW: Continuous Auto-Scan (every 5 seconds)
+    function toggleAutoScan() {
+      const btn = document.getElementById("autoScanBtn");
+      if (autoScanTimer) {
+        clearInterval(autoScanTimer);
+        autoScanTimer = null;
+        btn.innerText = "Auto-Scan: OFF";
+        btn.className = "py-4 bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-base rounded-2xl shadow-sm transition";
+        return;
+      }
+      const video = document.getElementById("cameraFeed");
+      if (!video.srcObject) startCamera();
+      btn.innerText = "Auto-Scan: ON";
+      btn.className = "py-4 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-base rounded-2xl shadow-sm transition";
+      scanSurroundings();
+      autoScanTimer = setInterval(() => {
+        if (!document.getElementById("scanBtn").disabled) scanSurroundings();
+      }, 5000);
+    }
+
     async function scanSurroundings() {
       const video = document.getElementById("cameraFeed");
       const scanBtn = document.getElementById("scanBtn");
@@ -879,6 +945,96 @@
       scanBtn.disabled = false;
     }
 
+    // NEW: Voice / Text Medicine Lookup
+    function startVoiceMedInput() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) return alert("Use Google Chrome for voice input.");
+      const rec = new SpeechRecognition();
+      rec.lang = getLang().code;
+      rec.onresult = (e) => {
+        document.getElementById("medLookupInput").value = e.results[0][0].transcript;
+        voiceLookupMedicine();
+      };
+      rec.start();
+    }
+
+    async function voiceLookupMedicine() {
+      const medName = document.getElementById("medLookupInput").value.trim();
+      if (!medName) return;
+      document.getElementById("uploadLabel").innerText = "Looking up " + medName + "...";
+      try {
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ extractedText: medName, mode: "medicine_lookup", language: getLang().name })
+        });
+        const data = await res.json();
+        displayMedicalResult(data, medName, "prescription");
+      } catch (err) {
+        alert("Error: " + err.message);
+        setMedicalMode(currentMedicalMode);
+      }
+    }
+
+    function displayMedicalResult(data, title, modeOverride) {
+      const mode = modeOverride || currentMedicalMode;
+      lastMedicalData = data;
+      document.getElementById("medicalResultBox").classList.remove("hidden");
+
+      if (data.error) {
+        document.getElementById("medSummary").innerHTML = `<span class="text-rose-700 font-bold">Error: ${data.error}</span>`;
+        document.getElementById("medReadings").innerHTML = "";
+        document.getElementById("medQuestions").innerHTML = "";
+        setMedicalMode(currentMedicalMode);
+        return;
+      }
+
+      document.getElementById("medSummary").innerText = data.summary || "No summary returned.";
+      document.getElementById("listenMedicalBtn").onclick = () => speakText(data.spokenScript || data.summary);
+
+      const readingsDiv = document.getElementById("medReadings");
+      readingsDiv.innerHTML = "";
+
+      if (mode === "prescription" && data.medicines) {
+        data.medicines.forEach(m => {
+          readingsDiv.innerHTML += `
+            <div class="soft-bg bg-stone-50 border border-stone-200 p-4 rounded-2xl space-y-1.5">
+              <div class="flex justify-between items-start gap-2">
+                <p class="font-extrabold text-base text-teal-900">${m.name}</p>
+                <span class="shrink-0 px-3 py-1 rounded-full text-xs font-extrabold bg-teal-100 text-teal-800 border border-teal-200">${m.timing || "Verify timing"}</span>
+              </div>
+              <p class="text-sm font-medium text-stone-700 muted-text">${m.purpose || ""}</p>
+              ${m.warning ? `<p class="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5">${m.warning}</p>` : ""}
+            </div>`;
+        });
+      } else {
+        (data.readings || []).forEach(r => {
+          const isAbnormal = /high|low/i.test(r.status);
+          const badgeStyle = isAbnormal
+            ? "bg-rose-100 text-rose-800 border border-rose-200"
+            : "bg-emerald-100 text-emerald-800 border border-emerald-200";
+          readingsDiv.innerHTML += `
+            <div class="soft-bg bg-stone-50 border border-stone-200 p-4 rounded-2xl flex justify-between items-center gap-3">
+              <div>
+                <p class="font-bold text-base">${r.test}: <span class="${isAbnormal ? 'text-rose-700' : 'text-teal-800'}">${r.value}</span></p>
+                <p class="text-xs text-stone-500 muted-text mt-0.5">Normal Range: ${r.normalRange}</p>
+              </div>
+              <span class="shrink-0 px-3 py-1 rounded-full text-xs font-extrabold ${badgeStyle}">${r.status}</span>
+            </div>`;
+        });
+      }
+
+      const qList = document.getElementById("medQuestions");
+      qList.innerHTML = "";
+      (data.doctorQuestions || []).forEach(q => {
+        qList.innerHTML += `<li>${q}</li>`;
+      });
+
+      saveScanToHistory(title || "Report Scan", data.summary || data.spokenScript || "");
+      if (data.spokenScript) speakText(data.spokenScript);
+      setMedicalMode(currentMedicalMode);
+    }
+
     async function handleReportUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -903,67 +1059,46 @@
             body: JSON.stringify({ imageBase64: base64, mimeType: file.type || "image/png", extractedText: ocrText, mode: currentMedicalMode, language: getLang().name })
           });
           const data = await res.json();
-          lastMedicalData = data;
-
-          document.getElementById("medicalResultBox").classList.remove("hidden");
-
-          if (data.error) {
-            document.getElementById("medSummary").innerHTML = `<span class="text-rose-700 font-bold">Error: ${data.error}</span>`;
-            document.getElementById("medReadings").innerHTML = "";
-            document.getElementById("medQuestions").innerHTML = "";
-            setMedicalMode(currentMedicalMode);
-            return;
-          }
-
-          document.getElementById("medSummary").innerText = data.summary || "No summary returned.";
-          document.getElementById("listenMedicalBtn").onclick = () => speakText(data.spokenScript);
-
-          const readingsDiv = document.getElementById("medReadings");
-          readingsDiv.innerHTML = "";
-
-          if (currentMedicalMode === "prescription" && data.medicines) {
-            data.medicines.forEach(m => {
-              readingsDiv.innerHTML += `
-                <div class="soft-bg bg-stone-50 border border-stone-200 p-4 rounded-2xl space-y-1.5">
-                  <div class="flex justify-between items-start gap-2">
-                    <p class="font-extrabold text-base text-teal-900">${m.name}</p>
-                    <span class="shrink-0 px-3 py-1 rounded-full text-xs font-extrabold bg-teal-100 text-teal-800 border border-teal-200">${m.timing || "Verify timing"}</span>
-                  </div>
-                  <p class="text-sm font-medium text-stone-700 muted-text">${m.purpose || ""}</p>
-                  ${m.warning ? `<p class="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5">${m.warning}</p>` : ""}
-                </div>`;
-            });
-          } else {
-            (data.readings || []).forEach(r => {
-              const isAbnormal = /high|low/i.test(r.status);
-              const badgeStyle = isAbnormal
-                ? "bg-rose-100 text-rose-800 border border-rose-200"
-                : "bg-emerald-100 text-emerald-800 border border-emerald-200";
-              readingsDiv.innerHTML += `
-                <div class="soft-bg bg-stone-50 border border-stone-200 p-4 rounded-2xl flex justify-between items-center gap-3">
-                  <div>
-                    <p class="font-bold text-base">${r.test}: <span class="${isAbnormal ? 'text-rose-700' : 'text-teal-800'}">${r.value}</span></p>
-                    <p class="text-xs text-stone-500 muted-text mt-0.5">Normal Range: ${r.normalRange}</p>
-                  </div>
-                  <span class="shrink-0 px-3 py-1 rounded-full text-xs font-extrabold ${badgeStyle}">${r.status}</span>
-                </div>`;
-            });
-          }
-
-          const qList = document.getElementById("medQuestions");
-          qList.innerHTML = "";
-          (data.doctorQuestions || []).forEach(q => {
-            qList.innerHTML += `<li>${q}</li>`;
-          });
-
-          if (data.spokenScript) speakText(data.spokenScript);
-          setMedicalMode(currentMedicalMode);
+          displayMedicalResult(data, file.name, currentMedicalMode);
         };
         reader.readAsDataURL(file);
       } catch (err) {
         alert("Error: " + err.message);
         setMedicalMode(currentMedicalMode);
       }
+    }
+
+    // NEW: Local Saved Scan History
+    function saveScanToHistory(title, summary) {
+      const key = "sahayak_scan_history";
+      const items = JSON.parse(localStorage.getItem(key) || "[]");
+      items.unshift({ title, summary, time: new Date().toLocaleTimeString() });
+      localStorage.setItem(key, JSON.stringify(items.slice(0, 5)));
+      renderScanHistory();
+    }
+
+    function clearScanHistory() {
+      localStorage.removeItem("sahayak_scan_history");
+      renderScanHistory();
+    }
+
+    function renderScanHistory() {
+      const box = document.getElementById("savedHistoryList");
+      if (!box) return;
+      const items = JSON.parse(localStorage.getItem("sahayak_scan_history") || "[]");
+      if (!items.length) {
+        box.innerHTML = `<p class="text-xs text-stone-400">No saved scans yet.</p>`;
+        return;
+      }
+      box.innerHTML = items.map(i => `
+        <div class="soft-bg p-3 bg-stone-50 border border-stone-200 rounded-2xl">
+          <div class="flex justify-between items-center font-bold text-stone-800 text-xs">
+            <span>${i.title}</span>
+            <span class="text-stone-400 font-normal">${i.time}</span>
+          </div>
+          <p class="text-xs text-stone-600 muted-text mt-1 leading-relaxed">${i.summary}</p>
+        </div>
+      `).join("");
     }
 
     if ("serviceWorker" in navigator) {
@@ -973,6 +1108,7 @@
     applyUILanguage();
     // Auto-launch tab from URL (e.g., /?mode=guide or /?mode=report)
     window.addEventListener("load", () => {
+      renderScanHistory();
       const params = new URLSearchParams(window.location.search);
       const mode = params.get("mode");
       if (mode === "guide") {
