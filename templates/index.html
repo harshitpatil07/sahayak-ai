@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sahayak AI — Care, Dignity & Independence</title>
+  <title>Sahayak — Care, Dignity & Independence</title>
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#0F766E" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -47,7 +47,7 @@
       100% { box-shadow: 0 0 0 0 rgba(15, 118, 110, 0); }
     }
     @media print {
-      header, nav, #sec-buildings, #sec-blind, label, #medicalModeToggle, #ui-disclaimer, #listenMedicalBtn, #whatsappShareBtn, #printCardBtn, #voiceLaunchBar, #helplineStrip, #heroBanner, #medLookupBox, #savedHistoryBox {
+      header, nav, #sec-buildings, #sec-blind, label, #medicalModeToggle, #ui-disclaimer, #listenMedicalBtn, #whatsappShareBtn, #printCardBtn, #voiceLaunchBar, #helplineStrip, #heroBanner, #medLookupBox, #savedHistoryBox, #chatFab, #chatDrawer {
         display: none !important;
       }
       body {
@@ -60,7 +60,7 @@
     }
   </style>
 </head>
-<body class="min-h-screen antialiased pb-12">
+<body class="min-h-screen antialiased pb-24">
 
   <!-- Top Warm Header -->
   <header class="bg-white/90 backdrop-blur-md border-b border-stone-200 sticky top-0 z-30 card-surface">
@@ -72,7 +72,7 @@
           </svg>
         </div>
         <div>
-          <h1 class="text-xl font-extrabold tracking-tight text-teal-900 leading-none">Sahayak AI</h1>
+          <h1 class="text-xl font-extrabold tracking-tight text-teal-900 leading-none">Sahayak</h1>
           <p id="ui-tagline" class="text-xs text-stone-500 mt-1 muted-text">Your companion for care & accessibility</p>
         </div>
       </div>
@@ -181,7 +181,6 @@
         </button>
       </div>
 
-      <!-- Community Add Place Toggle -->
       <div class="flex justify-end">
         <button onclick="toggleAddPlaceForm()" class="text-xs font-bold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 px-3.5 py-2 rounded-xl transition">
           + Add a New Accessible Place
@@ -278,6 +277,17 @@
           <video id="cameraFeed" autoplay playsinline class="w-full h-64 object-cover"></video>
         </div>
 
+        <!-- Live Compass Direction -->
+        <div id="compassBox" class="soft-bg bg-teal-50 border border-teal-200 rounded-2xl p-3 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wide text-teal-800">Live Direction</p>
+            <p id="compassText" class="text-base font-extrabold text-teal-950">Tap "Start Compass" to track direction</p>
+          </div>
+          <button onclick="startCompass()" class="bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl shrink-0">
+            Start Compass
+          </button>
+        </div>
+
         <button id="startCamBtn" onclick="startCamera()" class="w-full py-5 bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-lg rounded-2xl shadow-lg shadow-teal-900/20 pulse-ring transition">
           Turn On Camera Guide
         </button>
@@ -286,7 +296,6 @@
           What Is In Front Of Me?
         </button>
 
-        <!-- NEW: Emergency SOS & Continuous Auto-Scan -->
         <div class="grid grid-cols-2 gap-3">
           <button onclick="sendSOS()" class="py-4 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-base rounded-2xl shadow-sm transition">
             SOS Location
@@ -308,7 +317,6 @@
 
     <!-- TAB 3: MEDICAL REPORT & PRESCRIPTION READER -->
     <section id="sec-medical" class="hidden space-y-4">
-      <!-- Mode Toggle: Lab Report vs Prescription -->
       <div id="medicalModeToggle" class="grid grid-cols-2 gap-2 p-1.5 bg-stone-200/70 rounded-2xl">
         <button id="modeLabBtn" onclick="setMedicalMode('medical')" class="py-2.5 px-3 rounded-xl font-bold text-sm bg-teal-700 text-white shadow-sm transition">
           Lab Report
@@ -329,7 +337,6 @@
         <input type="file" accept="image/*" capture="environment" onchange="handleReportUpload(event)" class="hidden" />
       </label>
 
-      <!-- NEW: Voice / Text Medicine Lookup (No Camera Needed) -->
       <div id="medLookupBox" class="card-surface bg-teal-50 border border-teal-200 rounded-2xl p-4 space-y-2 shadow-sm">
         <p class="text-xs font-extrabold text-teal-900 uppercase tracking-wide">Quick Medicine Lookup (No Camera Needed)</p>
         <div class="flex gap-2">
@@ -373,11 +380,10 @@
         </div>
 
         <p id="ui-disclaimer" class="text-xs text-stone-500 text-center muted-text px-2">
-          Note: Sahayak AI explains reports in simple words to support conversations with your doctor. It does not replace professional medical advice.
+          Note: Sahayak explains reports in simple words to support conversations with your doctor. It does not replace professional medical advice.
         </p>
       </div>
 
-      <!-- NEW: Local Saved Scan History -->
       <div id="savedHistoryBox" class="card-surface bg-white border border-stone-200 rounded-3xl p-4 shadow-sm space-y-2">
         <div class="flex items-center justify-between">
           <h3 class="font-extrabold text-sm text-teal-900">Recent Saved Scans</h3>
@@ -388,6 +394,28 @@
     </section>
 
   </main>
+
+  <!-- Floating Sahayak Chatbot -->
+  <button id="chatFab" onclick="toggleChat()" class="fixed bottom-5 right-5 z-40 bg-teal-700 hover:bg-teal-800 text-white font-bold px-5 py-3 rounded-full shadow-xl shadow-teal-900/25 flex items-center gap-2 text-sm">
+    Ask Sahayak
+  </button>
+
+  <div id="chatDrawer" class="hidden fixed bottom-20 right-4 left-4 sm:left-auto sm:w-96 z-40 card-surface bg-white border border-stone-200 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[65vh]">
+    <div class="bg-teal-700 text-white px-4 py-3 flex items-center justify-between">
+      <span class="font-extrabold text-sm">Sahayak Assistant</span>
+      <button onclick="toggleChat()" class="text-xs bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-lg font-bold">Close</button>
+    </div>
+    <div id="chatMessages" class="p-3 space-y-2 overflow-y-auto flex-1 text-sm bg-stone-50">
+      <div class="bg-white border border-stone-200 rounded-2xl p-2.5 text-stone-700">
+        Hello! I am Sahayak. Ask me anything about directions, accessibility, or general health.
+      </div>
+    </div>
+    <div class="p-2.5 border-t border-stone-200 bg-white flex gap-2">
+      <input id="chatInput" type="text" placeholder="Type or speak your question..." class="flex-1 px-3 py-2 border border-stone-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" onkeydown="if(event.key==='Enter') sendChat()" />
+      <button onclick="startChatVoice()" class="bg-stone-800 text-white px-3 py-2 rounded-xl text-xs font-bold">Mic</button>
+      <button onclick="sendChat()" class="bg-teal-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold">Send</button>
+    </div>
+  </div>
 
   <script>
     const UI_TEXT = {
@@ -406,7 +434,7 @@
         uploadLabel: "Upload or Take Photo of Report", uploadSub: "We will gently explain your report in plain language you can listen to.",
         summaryTag: "Your Care Summary", summaryTitle: "Simple Explanation", listenAgain: "Listen Again",
         questionsTitle: "Questions You Can Ask Your Doctor",
-        disclaimer: "Note: Sahayak AI explains reports in simple words to support conversations with your doctor. It does not replace professional medical advice."
+        disclaimer: "Note: Sahayak explains reports in simple words to support conversations with your doctor. It does not replace professional medical advice."
       },
       Hindi: {
         tagline: "देखभाल और सुगमता के लिए आपका साथी",
@@ -423,7 +451,7 @@
         uploadLabel: "रिपोर्ट अपलोड करें या फोटो लें", uploadSub: "हम आपकी रिपोर्ट को आसान भाषा में समझाएंगे जिसे आप सुन भी सकते हैं।",
         summaryTag: "आपका स्वास्थ्य सारांश", summaryTitle: "सरल व्याख्या", listenAgain: "फिर से सुनें",
         questionsTitle: "आप डॉक्टर से ये सवाल पूछ सकते हैं",
-        disclaimer: "नोट: सहायक AI रिपोर्ट को सरल शब्दों में समझाने के लिए है। यह डॉक्टर की सलाह का विकल्प नहीं है।"
+        disclaimer: "नोट: सहायक रिपोर्ट को सरल शब्दों में समझाने के लिए है। यह डॉक्टर की सलाह का विकल्प नहीं है।"
       },
       Bhojpuri: {
         tagline: "देखभाल आ सुगमता खातिर रउरा साथी",
@@ -440,7 +468,7 @@
         uploadLabel: "रिपोर्ट अपलोड करीं भा फोटो लीं", uploadSub: "हम रउरा रिपोर्ट के आसान भाषा में समझाएम, जेकरा के सुन सकत बानी।",
         summaryTag: "रउरा स्वास्थ्य सारांश", summaryTitle: "आसान व्याख्या", listenAgain: "फेर से सुनीं",
         questionsTitle: "रउरा डॉक्टर से ई सवाल पूछ सकत बानी",
-        disclaimer: "नोट: सहायक AI रिपोर्ट के सरल शब्द में समझाये खातिर बा। ई डॉक्टर के सलाह के विकल्प नइखे।"
+        disclaimer: "नोट: सहायक रिपोर्ट के सरल शब्द में समझाये खातिर बा। ई डॉक्टर के सलाह के विकल्प नइखे।"
       },
       Marathi: {
         tagline: "काळजी आणि सुलभतेसाठी तुमचा सोबती",
@@ -457,7 +485,7 @@
         uploadLabel: "रिपोर्ट अपलोड करा किंवा फोटो घ्या", uploadSub: "आम्ही तुमचा रिपोर्ट सोप्या भाषेत समजावून सांगू जो तुम्ही ऐकू शकता.",
         summaryTag: "तुमचा आरोग्य सारांश", summaryTitle: "सोपे स्पष्टीकरण", listenAgain: "पुन्हा ऐका",
         questionsTitle: "तुम्ही डॉक्टरांना विचारू शकता असे प्रश्न",
-        disclaimer: "टीप: सहायक AI हे फक्त रिपोर्ट सोप्या भाषेत समजण्यासाठी आहे. हा डॉक्टरांच्या सल्ल्याला पर्याय नाही."
+        disclaimer: "टीप: सहायक हे फक्त रिपोर्ट सोप्या भाषेत समजण्यासाठी आहे. हा डॉक्टरांच्या सल्ल्याला पर्याय नाही."
       },
       Gujarati: {
         tagline: "કાળજી અને સુગમતા માટે તમારો સાથી",
@@ -474,7 +502,7 @@
         uploadLabel: "રિપોર્ટ અપલોડ કરો અથવા ફોટો લો", uploadSub: "અમે તમારો રિપોર્ટ સરળ ભાષામાં સમજાવીશું જે તમે સાંભળી શકો છો.",
         summaryTag: "તમારો આરોગ્ય સારાંશ", summaryTitle: "સરળ સમજૂતી", listenAgain: "ફરીથી સાંભળો",
         questionsTitle: "તમે ડૉક્ટરને પૂછી શકો તેવા પ્રશ્નો",
-        disclaimer: "નોંધ: સહાયક AI રિપોર્ટને સરળ શબ્દોમાં સમજાવવા માટે છે. તે ડૉક્ટરની સલાહનો વિકલ્પ નથી."
+        disclaimer: "નોંધ: સહાયક રિપોર્ટને સરળ શબ્દોમાં સમજાવવા માટે છે. તે ડૉક્ટરની સલાહનો વિકલ્પ નથી."
       },
       Punjabi: {
         tagline: "ਦੇਖਭਾਲ ਅਤੇ ਆਸਾਨੀ ਲਈ ਤੁਹਾਡਾ ਸਾਥੀ",
@@ -491,7 +519,7 @@
         uploadLabel: "ਰਿਪੋਰਟ ਅਪਲੋਡ ਕਰੋ ਜਾਂ ਫੋਟੋ ਲਓ", uploadSub: "ਅਸੀਂ ਤੁਹਾਡੀ ਰਿਪੋਰਟ ਨੂੰ ਸਰਲ ਭਾਸ਼ਾ ਵਿੱਚ ਸਮਝਾਵਾਂਗੇ।",
         summaryTag: "ਤੁਹਾਡਾ ਸਿਹਤ ਸਾਰ", summaryTitle: "ਸਰਲ ਵਿਆਖਿਆ", listenAgain: "ਫਿਰ ਤੋਂ ਸੁਣੋ",
         questionsTitle: "ਤੁਸੀਂ ਡਾਕਟਰ ਨੂੰ ਇਹ ਸਵਾਲ ਪੁੱਛ ਸਕਦੇ ਹੋ",
-        disclaimer: "ਨੋਟ: ਸਹਾਇਕ AI ਰਿਪੋਰਟ ਨੂੰ ਸਰਲ ਸ਼ਬਦਾਂ ਵਿੱਚ ਸਮਝਾਉਣ ਲਈ ਹੈ। ਇਹ ਡਾਕਟਰ ਦੀ ਸਲਾਹ ਦਾ ਬਦਲ ਨਹੀਂ ਹੈ।"
+        disclaimer: "ਨੋਟ: ਸਹਾਇਕ ਰਿਪੋਰਟ ਨੂੰ ਸਰਲ ਸ਼ਬਦਾਂ ਵਿੱਚ ਸਮਝਾਉਣ ਲਈ ਹੈ। ਇਹ ਡਾਕਟਰ ਦੀ ਸਲਾਹ ਦਾ ਬਦਲ ਨਹੀਂ ਹੈ।"
       },
       Bengali: {
         tagline: "যত্ন ও স্বাচ্ছন্দ্যের জন্য আপনার সঙ্গী",
@@ -508,7 +536,7 @@
         uploadLabel: "রিপোর্ট আপলোড করুন বা ছবি তুলুন", uploadSub: "আমরা সহজ ভাষায় আপনার রিপোর্টটি বুঝিয়ে দেব।",
         summaryTag: "আপনার স্বাস্থ্য সারসংক্ষেপ", summaryTitle: "সহজ ব্যাখ্যা", listenAgain: "আবার শুনুন",
         questionsTitle: "ডাক্তারকে আপনি যে প্রশ্নগুলো করতে পারেন",
-        disclaimer: "দ্রষ্টব্য: সহায়ক AI রিপোর্ট সহজ ভাষায় বোঝানোর জন্য। এটি ডাক্তারের পরামর্শের বিকল্প নয়।"
+        disclaimer: "দ্রষ্টব্য: সহায়ক রিপোর্ট সহজ ভাষায় বোঝানোর জন্য। এটি ডাক্তারের পরামর্শের বিকল্প নয়।"
       },
       Tamil: {
         tagline: "பராமரிப்பு மற்றும் எளிமைக்கான உங்கள் துணை",
@@ -525,7 +553,7 @@
         uploadLabel: "அறிக்கையைப் பதிவேற்றவும் அல்லது புகைப்படம் எடுக்கவும்", uploadSub: "உங்கள் அறிக்கையை எளிய மொழியில் விளக்குவோம்.",
         summaryTag: "உங்கள் நலச் சுருக்கம்", summaryTitle: "எளிய விளக்கம்", listenAgain: "மீண்டும் கேள்",
         questionsTitle: "மருத்துவரிடம் கேட்கக்கூடிய கேள்விகள்",
-        disclaimer: "குறிப்பு: சஹாயக் AI அறிக்கையை எளிமையாகப் புரிந்துகொள்ள உதவுகிறது. இது மருத்துவரின் ஆலோசனைக்கு மாற்றாகாது."
+        disclaimer: "குறிப்பு: சஹாயக் அறிக்கையை எளிமையாகப் புரிந்துகொள்ள உதவுகிறது. இது மருத்துவரின் ஆலோசனைக்கு மாற்றாகாது."
       },
       Telugu: {
         tagline: "సంరక్షణ మరియు సులభత కోసం మీ సహాయకుడు",
@@ -542,7 +570,7 @@
         uploadLabel: "రిపోర్ట్ అప్‌లోడ్ చేయండి లేదా ఫోటో తీయండి", uploadSub: "మీ రిపోర్టును సులభమైన భాషలో వివరిస్తాము.",
         summaryTag: "మీ ఆరోగ్య సారాంశం", summaryTitle: "సులభ వివరణ", listenAgain: "మళ్ళీ వినండి",
         questionsTitle: "మీరు డాక్టర్‌ను అడగగలిగే ప్రశ్నలు",
-        disclaimer: "గమనిక: సహాయక్ AI రిపోర్టును సులభంగా అర్థం చేసుకోవడానికి మాత్రమే. ఇది వైద్య సలహాకు ప్రత్యామ్నాయం కాదు."
+        disclaimer: "గమనిక: సహాయక్ రిపోర్టును సులభంగా అర్థం చేసుకోవడానికి మాత్రమే. ఇది వైద్య సలహాకు ప్రత్యామ్నాయం కాదు."
       },
       Kannada: {
         tagline: "ಕಾಳಜಿ ಮತ್ತು ಸುಲಭತೆಗಾಗಿ ನಿಮ್ಮ ಸಂಗಾತಿ",
@@ -559,7 +587,7 @@
         uploadLabel: "ವರದಿ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಅಥವಾ ಫೋಟೋ ತೆಗೆಯಿರಿ", uploadSub: "ನಿಮ್ಮ ವರದಿಯನ್ನು ಸರಳ ಭಾಷೆಯಲ್ಲಿ ವಿವರಿಸುತ್ತೇವೆ.",
         summaryTag: "ನಿಮ್ಮ ಆರೋಗ್ಯ ಸಾರಾಂಶ", summaryTitle: "ಸರಳ ವಿವರಣೆ", listenAgain: "ಮತ್ತೆ ಕೇಳಿ",
         questionsTitle: "ವೈದ್ಯರನ್ನು ನೀವು ಕೇಳಬಹುದಾದ ಪ್ರಶ್ನೆಗಳು",
-        disclaimer: "ಗಮನಿಸಿ: ಸಹಾಯಕ್ AI ವರದಿಯನ್ನು ಸರಳವಾಗಿ ಅರ್ಥೈಸಲು ಮಾತ್ರ. ಇದು ವೈದ್ಯಕೀಯ ಸಲಹೆಗೆ ಪರ್ಯಾಯವಲ್ಲ."
+        disclaimer: "ಗಮನಿಸಿ: ಸಹಾಯಕ್ ವರದಿಯನ್ನು ಸರಳವಾಗಿ ಅರ್ಥೈಸಲು ಮಾತ್ರ. ಇದು ವೈದ್ಯಕೀಯ ಸಲಹೆಗೆ ಪರ್ಯಾಯವಲ್ಲ."
       },
       Malayalam: {
         tagline: "പരിചരണത്തിനും സൗകര്യത്തിനുമുള്ള നിങ്ങളുടെ കൂട്ടാളി",
@@ -576,7 +604,7 @@
         uploadLabel: "റിപ്പോർട്ട് അപ്‌ലോഡ് ചെയ്യുക അല്ലെങ്കിൽ ഫോട്ടോ എടുക്കുക", uploadSub: "നിങ്ങളുടെ റിപ്പോർട്ട് ലളിതമായ ഭാഷയിൽ ഞങ്ങൾ വിശദീകരിക്കും.",
         summaryTag: "നിങ്ങളുടെ ആരോഗ്യ സംഗ്രഹം", summaryTitle: "ലളിതമായ വിശദീകരണം", listenAgain: "വീണ്ടും കേൾക്കുക",
         questionsTitle: "ഡോക്ടറോട് ചോദിക്കാവുന്ന ചോദ്യങ്ങൾ",
-        disclaimer: "ശ്രദ്ധിക്കുക: സഹായക് AI റിപ്പോർട്ടുകൾ ലളിതമായി മനസ്സിലാക്കാൻ മാത്രമാണ്. ഇത് വൈദ്യോപദേശത്തിന് പകരമല്ല."
+        disclaimer: "ശ്രദ്ധിക്കുക: സഹായക് റിപ്പോർട്ടുകൾ ലളിതമായി മനസ്സിലാക്കാൻ മാത്രമാണ്. ഇത് വൈദ്യോപദേശത്തിന് പകരമല്ല."
       },
       Odia: {
         tagline: "ଯତ୍ନ ଏବଂ ସୁବିଧା ପାଇଁ ଆପଣଙ୍କ ସାଥୀ",
@@ -593,7 +621,7 @@
         uploadLabel: "ରିପୋର୍ଟ ଅପଲୋଡ୍ କରନ୍ତୁ କିମ୍ବା ଫଟୋ ନିଅନ୍ତୁ", uploadSub: "ଆମେ ଆପଣଙ୍କ ରିପୋର୍ଟକୁ ସରଳ ଭାଷାରେ ବୁଝାଇବୁ।",
         summaryTag: "ଆପଣଙ୍କ ସ୍ୱାସ୍ଥ୍ୟ ସାରାଂଶ", summaryTitle: "ସରଳ ବ୍ୟାଖ୍ୟା", listenAgain: "ପୁଣି ଶୁଣନ୍ତୁ",
         questionsTitle: "ଡାକ୍ତରଙ୍କୁ ଆପଣ ପଚାରିପାରୁଥିବା ପ୍ରଶ୍ନ",
-        disclaimer: "ଟିପ୍ପଣୀ: ସହାୟକ AI ରିପୋର୍ଟକୁ ସରଳ ଭାଷାରେ ବୁଝାଇବା ପାଇଁ। ଏହା ଡାକ୍ତରୀ ପରାମର୍ଶର ବିକଳ୍ପ ନୁହେଁ।"
+        disclaimer: "ଟିପ୍ପଣୀ: ସହାୟକ ରିପୋର୍ଟକୁ ସରଳ ଭାଷାରେ ବୁଝାଇବା ପାଇଁ। ଏହା ଡାକ୍ତରୀ ପରାମର୍ଶର ବିକଳ୍ପ ନୁହେଁ।"
       },
       Assamese: {
         tagline: "যত্ন আৰু সুবিধাৰ বাবে আপোনাৰ সংগী",
@@ -610,7 +638,7 @@
         uploadLabel: "ৰিপ'ৰ্ট আপলোড কৰক বা ফটো তোলক", uploadSub: "আমি আপোনাৰ ৰিপ'ৰ্ট সহজ ভাষাত বুজাই দিম।",
         summaryTag: "আপোনাৰ স্বাস্থ্য সাৰাংশ", summaryTitle: "সহজ ব্যাখ্যা", listenAgain: "আকৌ শুনক",
         questionsTitle: "চিকিৎসকক আপুনি সোধিব পৰা প্ৰশ্ন",
-        disclaimer: "টোকা: সহায়ক AI ৰিপ'ৰ্ট সহজকৈ বুজিবলৈহে। ই চিকিৎসকৰ পৰামৰ্শৰ বিকল্প নহয়।"
+        disclaimer: "টোকা: সহায়ক ৰিপ'ৰ্ট সহজকৈ বুজিবলৈহে। ই চিকিৎসকৰ পৰামৰ্শৰ বিকল্প নহয়।"
       },
       Urdu: {
         tagline: "دیکھ بھال اور آسانی کے لیے آپ کا ساتھی",
@@ -627,7 +655,7 @@
         uploadLabel: "رپورٹ اپلوڈ کریں یا تصویر لیں", uploadSub: "ہم آپ کی رپورٹ آسان زبان میں سمجھائیں گے۔",
         summaryTag: "آپ کی صحت کا خلاصہ", summaryTitle: "آسان وضاحت", listenAgain: "دوبارہ سنیں",
         questionsTitle: "ڈاکٹر سے پوچھے جانے والے سوالات",
-        disclaimer: "نوٹ: سہایک AI صرف رپورٹ کو آسان زبان میں سمجھانے کے لیے ہے۔ یہ ڈاکٹر کے مشورے کا متبادل نہیں ہے۔"
+        disclaimer: "نوٹ: سہایک صرف رپورٹ کو آسان زبان میں سمجھانے کے لیے ہے۔ یہ ڈاکٹر کے مشورے کا متبادل نہیں ہے۔"
       }
     };
 
@@ -652,6 +680,41 @@
     let lastMedicalData = null;
     let currentMedicalMode = "medical";
     let autoScanTimer = null;
+    let compassActive = false;
+    let lastSpokenDir = "";
+
+    function getCardinal(deg) {
+      const dirs = ["North", "North-East", "East", "South-East", "South", "South-West", "West", "North-West"];
+      return dirs[Math.round(deg / 45) % 8];
+    }
+
+    async function startCompass() {
+      if (compassActive) return;
+      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+        try {
+          const res = await DeviceOrientationEvent.requestPermission();
+          if (res !== "granted") return alert("Compass permission denied.");
+        } catch (e) {
+          return alert("Could not enable compass.");
+        }
+      }
+      compassActive = true;
+      window.addEventListener("deviceorientation", (e) => {
+        let heading = null;
+        if (typeof e.webkitCompassHeading === "number") heading = e.webkitCompassHeading;
+        else if (typeof e.alpha === "number") heading = (360 - e.alpha) % 360;
+        if (heading === null || isNaN(heading)) return;
+        const deg = Math.round(heading);
+        const dir = getCardinal(deg);
+        document.getElementById("compassText").innerText = `You are going ${dir} (${deg}°)`;
+        if (dir !== lastSpokenDir) {
+          lastSpokenDir = dir;
+          if (!document.getElementById("sec-blind").classList.contains("hidden")) {
+            speakText(`You are facing ${dir}`);
+          }
+        }
+      });
+    }
 
     function setMedicalMode(mode) {
       currentMedicalMode = mode;
@@ -693,7 +756,7 @@
 
     function shareReportWhatsApp() {
       if (!lastMedicalData) return;
-      const lines = ["*Sahayak AI — Care Summary*", "", lastMedicalData.summary || "", ""];
+      const lines = ["*Sahayak — Care Summary*", "", lastMedicalData.summary || "", ""];
       (lastMedicalData.readings || []).forEach(r => lines.push(`• ${r.test}: ${r.value} (${r.status})`));
       (lastMedicalData.medicines || []).forEach(m => lines.push(`• ${m.name}: ${m.timing} — ${m.purpose}`));
       if ((lastMedicalData.doctorQuestions || []).length) {
@@ -857,7 +920,6 @@
       }
     }
 
-    // NEW: Emergency SOS Location Share (WhatsApp + Google Maps)
     function sendSOS() {
       if (!navigator.geolocation) {
         alert("Location is not supported on this device.");
@@ -873,7 +935,6 @@
       );
     }
 
-    // NEW: Continuous Auto-Scan (every 5 seconds)
     function toggleAutoScan() {
       const btn = document.getElementById("autoScanBtn");
       if (autoScanTimer) {
@@ -945,7 +1006,6 @@
       scanBtn.disabled = false;
     }
 
-    // NEW: Voice / Text Medicine Lookup
     function startVoiceMedInput() {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRecognition) return alert("Use Google Chrome for voice input.");
@@ -1068,7 +1128,6 @@
       }
     }
 
-    // NEW: Local Saved Scan History
     function saveScanToHistory(title, summary) {
       const key = "sahayak_scan_history";
       const items = JSON.parse(localStorage.getItem(key) || "[]");
@@ -1101,12 +1160,60 @@
       `).join("");
     }
 
+    // Sahayak Chatbot
+    function toggleChat() {
+      document.getElementById("chatDrawer").classList.toggle("hidden");
+    }
+
+    function appendChatBubble(text, isUser) {
+      const box = document.getElementById("chatMessages");
+      const div = document.createElement("div");
+      div.className = isUser
+        ? "bg-teal-700 text-white rounded-2xl p-2.5 ml-8 text-right"
+        : "bg-white border border-stone-200 rounded-2xl p-2.5 mr-8 text-stone-800";
+      div.innerText = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function startChatVoice() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return alert("Use Google Chrome for voice input.");
+      const rec = new SR();
+      rec.lang = getLang().code;
+      rec.onresult = (e) => {
+        document.getElementById("chatInput").value = e.results[0][0].transcript;
+        sendChat();
+      };
+      rec.start();
+    }
+
+    async function sendChat() {
+      const input = document.getElementById("chatInput");
+      const message = input.value.trim();
+      if (!message) return;
+      input.value = "";
+      appendChatBubble(message, true);
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, language: getLang().name })
+        });
+        const data = await res.json();
+        const reply = data.reply || data.error || "Sorry, I could not reply.";
+        appendChatBubble(reply, false);
+        speakText(reply);
+      } catch (e) {
+        appendChatBubble("Network error. Please try again.", false);
+      }
+    }
+
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
 
     applyUILanguage();
-    // Auto-launch tab from URL (e.g., /?mode=guide or /?mode=report)
     window.addEventListener("load", () => {
       renderScanHistory();
       const params = new URLSearchParams(window.location.search);
