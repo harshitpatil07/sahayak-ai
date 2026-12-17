@@ -3,16 +3,27 @@ import json
 import re
 import sqlite3
 from datetime import datetime
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, session, redirect, url_for
+from werkzeug.security import generate_password_hash, check_password_hash
 from groq import Groq
 
 app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY", "sahayak-dev-secret-change-in-render")
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "sahayak.db")
 
 def init_db():
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
     c.execute("""
         CREATE TABLE IF NOT EXISTS buildings (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -111,14 +122,61 @@ def parse_json_safely(raw_text, fallback_dict):
                 pass
     return fallback_dict
 
+@app.route("/api/signup", methods=["POST"])
+def signup():
+    data = request.get_json(force=True) or {}
+    name = (data.get("name") or "").strip()
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+    if not name or not email or len(password) < 4:
+        return jsonify({"error": "Name, valid email, and password (4+ chars) are required."}), 400
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        conn.execute(
+            "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+            (name, email, generate_password_hash(password))
+        )
+        conn.commit()
+        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
+        conn.close()
+        session["user_id"] = user_id
+        session["user_name"] = name
+        session["user_email"] = email
+        return jsonify({"ok": True, "name": name})
+    except sqlite3.IntegrityError:
+        return jsonify({"error": "An account with this email already exists. Please log in."}), 409
+
+@app.route("/api/login", methods=["POST"])
+def login():
+    data = request.get_json(force=True) or {}
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    user = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+    conn.close()
+    if not user or not check_password_hash(user["password_hash"], password):
+        return jsonify({"error": "Invalid email or password."}), 401
+    session["user_id"] = user["id"]
+    session["user_name"] = user["name"]
+    session["user_email"] = user["email"]
+    return jsonify({"ok": True, "name": user["name"]})
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("index"))
+
 @app.route("/")
 def index():
+    if "user_id" not in session:
+        return render_template("auth.html")
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     rows = conn.execute("SELECT * FROM buildings ORDER BY id DESC").fetchall()
     conn.close()
     buildings = [dict(r) for r in rows]
-    return render_template("index.html", buildings=buildings)
+    return render_template("index.html", buildings=buildings, user_name=session.get("user_name", "User"))
 
 @app.route("/api/buildings/add", methods=["POST"])
 def add_building():
@@ -164,7 +222,7 @@ def analyze():
     try:
         data = request.get_json(force=True) or {}
         mode = (data.get("mode") or "navigation").strip().lower()
-        language = (data.get("language") or "Hindi").strip()
+        language = (data.get("language") or "English").strip()
         image_b64 = (data.get("imageBase64") or data.get("image") or "").strip()
         extracted_text = (data.get("extractedText") or "").strip()
 
@@ -318,7 +376,7 @@ def chat():
     try:
         data = request.get_json(force=True) or {}
         message = (data.get("message") or "").strip()
-        language = (data.get("language") or "Hindi").strip()
+        language = (data.get("language") or "English").strip()
         if not message:
             return jsonify({"reply": "Please ask a question."})
 
