@@ -14,21 +14,32 @@ def init_db():
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("""
-        CREATE TABLE IF NOT EXISTS places (
+        CREATE TABLE IF NOT EXISTS buildings (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
-            category TEXT DEFAULT 'Public Building',
-            address TEXT DEFAULT '',
-            lat REAL,
-            lng REAL,
+            type TEXT DEFAULT 'Public Place',
             ramp INTEGER DEFAULT 0,
             lift INTEGER DEFAULT 0,
             washroom INTEGER DEFAULT 0,
             braille INTEGER DEFAULT 0,
-            barrier_note TEXT DEFAULT '',
+            note TEXT DEFAULT '',
+            barrier_alert TEXT DEFAULT '',
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    count = c.execute("SELECT COUNT(*) FROM buildings").fetchone()[0]
+    if count == 0:
+        sample_places = [
+            ("MY Hospital (Maharaja Yeshwantrao)", "Hospital", 1, 1, 1, 0, "Main gate has a wide wheelchair ramp; lift is available near the reception.", ""),
+            ("State Bank of India — Main Branch", "Bank", 1, 0, 0, 0, "Side entrance has a gentle ramp for wheelchair access.", ""),
+            ("District Government Hospital", "Hospital", 1, 1, 1, 1, "Accessible washroom on ground floor near OPD.", ""),
+            ("Central Bus Stand", "Public Place", 1, 0, 0, 0, "Slope entry at platform 1; ask staff for assistance.", ""),
+        ]
+        c.executemany(
+            """INSERT INTO buildings (name, type, ramp, lift, washroom, braille, note, barrier_alert)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            sample_places
+        )
     conn.commit()
     conn.close()
 
@@ -45,7 +56,6 @@ def find_active_models(client):
     text_model = None
     try:
         models_list = [m.id for m in client.models.list().data]
-        # Prefer Groq's active multimodal vision models first
         vision_priority = [
             "qwen/qwen3.8-27b",
             "meta-models/muse-spark-open",
@@ -103,40 +113,48 @@ def parse_json_safely(raw_text, fallback_dict):
 
 @app.route("/")
 def index():
-    return render_template("index.html")
-
-@app.route("/api/places", methods=["GET"])
-def get_places():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
-    rows = conn.execute("SELECT * FROM places ORDER BY id DESC").fetchall()
+    rows = conn.execute("SELECT * FROM buildings ORDER BY id DESC").fetchall()
     conn.close()
-    return jsonify([dict(r) for r in rows])
+    buildings = [dict(r) for r in rows]
+    return render_template("index.html", buildings=buildings)
 
-@app.route("/api/places", methods=["POST"])
-def add_place():
+@app.route("/api/buildings/add", methods=["POST"])
+def add_building():
     data = request.get_json(force=True) or {}
     name = (data.get("name") or "").strip()
     if not name:
         return jsonify({"error": "Place name is required"}), 400
     conn = sqlite3.connect(DB_PATH)
     conn.execute(
-        """INSERT INTO places (name, category, address, lat, lng, ramp, lift, washroom, braille, barrier_note, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        """INSERT INTO buildings (name, type, ramp, lift, washroom, braille, note, barrier_alert, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             name,
-            data.get("category", "Public Building"),
-            data.get("address", ""),
-            data.get("lat"),
-            data.get("lng"),
+            data.get("type", "Public Place"),
             1 if data.get("ramp") else 0,
             1 if data.get("lift") else 0,
             1 if data.get("washroom") else 0,
             1 if data.get("braille") else 0,
-            data.get("barrier_note", ""),
+            (data.get("note") or "").strip(),
+            "",
             datetime.utcnow().isoformat()
         )
     )
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True})
+
+@app.route("/api/buildings/flag", methods=["POST"])
+def flag_building():
+    data = request.get_json(force=True) or {}
+    b_id = data.get("id")
+    alert_msg = (data.get("alert") or "").strip()
+    if not b_id or not alert_msg:
+        return jsonify({"error": "Building id and alert message are required"}), 400
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute("UPDATE buildings SET barrier_alert = ? WHERE id = ?", (alert_msg, b_id))
     conn.commit()
     conn.close()
     return jsonify({"ok": True})
@@ -145,9 +163,9 @@ def add_place():
 def analyze():
     try:
         data = request.get_json(force=True) or {}
-        mode = (data.get("mode") or "guide").strip().lower()
+        mode = (data.get("mode") or "navigation").strip().lower()
         language = (data.get("language") or "Hindi").strip()
-        image_b64 = (data.get("image") or "").strip()
+        image_b64 = (data.get("imageBase64") or data.get("image") or "").strip()
         extracted_text = (data.get("extractedText") or "").strip()
 
         if image_b64 and image_b64.startswith("data:image"):
@@ -237,8 +255,7 @@ Return ONLY valid JSON:
                 "spokenInstruction": "Could not clearly see obstacles ahead. Please move carefully."
             }
 
-        # Safety check: never let text-only model guess "no obstacle" in Blind Guide mode
-        if mode == "guide" and (not vision_model or not image_b64):
+        if mode in ("guide", "navigation") and (not vision_model or not image_b64):
             return jsonify({
                 "hazardAlert": True,
                 "spokenInstruction": "Camera vision model is currently unavailable. Please move carefully and do not rely on this screen for obstacles."
@@ -269,7 +286,7 @@ Return ONLY valid JSON:
                 raw_reply = completion.choices[0].message.content or ""
             except Exception as ve:
                 print("VISION CALL FAILED:", repr(ve))
-                if mode == "guide":
+                if mode in ("guide", "navigation"):
                     return jsonify({
                         "hazardAlert": True,
                         "spokenInstruction": "Vision scan failed for this frame. Please move carefully and try scanning again."
