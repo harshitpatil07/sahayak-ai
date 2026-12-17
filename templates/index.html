@@ -77,16 +77,16 @@
         </div>
       </div>
 
-      <!-- Accessibility & Regional Language Controls -->
-      <div class="flex items-center gap-2">
+      <!-- Accessibility, Language & Logout Controls -->
+      <div class="flex flex-wrap items-center gap-2">
         <button onclick="adjustFontSize(-1)" title="Decrease text size" class="w-9 h-9 rounded-xl border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 font-bold text-sm soft-bg">A-</button>
         <button onclick="adjustFontSize(1)" title="Increase text size" class="w-9 h-9 rounded-xl border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 font-bold text-base soft-bg">A+</button>
         <button id="ui-contrast" onclick="toggleContrast()" title="High contrast mode" class="px-3 h-9 rounded-xl border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 font-semibold text-xs soft-bg">
           Contrast
         </button>
         <select id="languageSelect" onchange="applyUILanguage()" class="h-9 rounded-xl border border-teal-200 bg-teal-50/70 text-teal-950 px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500">
+          <option value="English" data-code="en-IN" selected>English</option>
           <option value="Hindi" data-code="hi-IN">हिन्दी (Hindi)</option>
-          <option value="English" data-code="en-IN">English</option>
           <option value="Marathi" data-code="mr-IN">मराठी (Marathi)</option>
           <option value="Gujarati" data-code="gu-IN">ગુજરાતી (Gujarati)</option>
           <option value="Punjabi" data-code="pa-IN">ਪੰਜਾਬੀ (Punjabi)</option>
@@ -100,6 +100,7 @@
           <option value="Urdu" data-code="ur-IN">اردو (Urdu)</option>
           <option value="Bhojpuri" data-code="hi-IN">भोजपुरी (Bhojpuri)</option>
         </select>
+        <a href="/logout" class="px-3 h-9 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs flex items-center transition">Logout</a>
       </div>
     </div>
   </header>
@@ -1175,7 +1176,7 @@
       const mode = params.get("mode");
       if (mode === "guide") {
         switchTab("blind");
-        startCamera(true); // auto-starts 5-second Auto-Scan hands-free
+        startCamera(true);
       } else if (mode === "report") {
         switchTab("medical");
         speakText(getLang().name === "Hindi" ? "रिपोर्ट रीडर खुल गया है।" : "Report Reader opened.");
