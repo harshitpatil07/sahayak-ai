@@ -277,17 +277,6 @@
           <video id="cameraFeed" autoplay playsinline class="w-full h-64 object-cover"></video>
         </div>
 
-        <!-- Live Compass Direction -->
-        <div id="compassBox" class="soft-bg bg-teal-50 border border-teal-200 rounded-2xl p-3 flex items-center justify-between gap-3">
-          <div>
-            <p class="text-[11px] font-bold uppercase tracking-wide text-teal-800">Live Direction</p>
-            <p id="compassText" class="text-base font-extrabold text-teal-950">Tap "Start Compass" to track direction</p>
-          </div>
-          <button onclick="startCompass()" class="bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl shrink-0">
-            Start Compass
-          </button>
-        </div>
-
         <button id="startCamBtn" onclick="startCamera()" class="w-full py-5 bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-lg rounded-2xl shadow-lg shadow-teal-900/20 pulse-ring transition">
           Turn On Camera Guide
         </button>
@@ -661,7 +650,7 @@
 
     const VOICE_PACK = {
       English: {
-        cameraStarted: "Camera started. Tap the large button anytime to hear what is ahead.",
+        cameraStarted: "Camera started. Auto-scan is ready to announce obstacles.",
         showingResults: (q) => `Showing results for ${q}`,
         building: (d) => `${d.name}. Wheelchair ramp is ${d.ramp === "true" ? "available" : "not available"}. Lift is ${d.lift === "true" ? "available" : "not available"}. Disabled washroom is ${d.washroom === "true" ? "available" : "not available"}. ${d.note}`
       },
@@ -680,41 +669,6 @@
     let lastMedicalData = null;
     let currentMedicalMode = "medical";
     let autoScanTimer = null;
-    let compassActive = false;
-    let lastSpokenDir = "";
-
-    function getCardinal(deg) {
-      const dirs = ["North", "North-East", "East", "South-East", "South", "South-West", "West", "North-West"];
-      return dirs[Math.round(deg / 45) % 8];
-    }
-
-    async function startCompass() {
-      if (compassActive) return;
-      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
-        try {
-          const res = await DeviceOrientationEvent.requestPermission();
-          if (res !== "granted") return alert("Compass permission denied.");
-        } catch (e) {
-          return alert("Could not enable compass.");
-        }
-      }
-      compassActive = true;
-      window.addEventListener("deviceorientation", (e) => {
-        let heading = null;
-        if (typeof e.webkitCompassHeading === "number") heading = e.webkitCompassHeading;
-        else if (typeof e.alpha === "number") heading = (360 - e.alpha) % 360;
-        if (heading === null || isNaN(heading)) return;
-        const deg = Math.round(heading);
-        const dir = getCardinal(deg);
-        document.getElementById("compassText").innerText = `You are going ${dir} (${deg}°)`;
-        if (dir !== lastSpokenDir) {
-          lastSpokenDir = dir;
-          if (!document.getElementById("sec-blind").classList.contains("hidden")) {
-            speakText(`You are facing ${dir}`);
-          }
-        }
-      });
-    }
 
     function setMedicalMode(mode) {
       currentMedicalMode = mode;
@@ -908,13 +862,14 @@
       rec.start();
     }
 
-    async function startCamera() {
+    async function startCamera(autoStartScan = false) {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
         document.getElementById("cameraFeed").srcObject = stream;
         document.getElementById("startCamBtn").classList.add("hidden");
         document.getElementById("scanBtn").classList.remove("hidden");
         speakText(getVoicePack().cameraStarted);
+        if (autoStartScan && !autoScanTimer) toggleAutoScan();
       } catch {
         alert("Please allow camera permission in your browser.");
       }
@@ -1220,7 +1175,7 @@
       const mode = params.get("mode");
       if (mode === "guide") {
         switchTab("blind");
-        startCamera();
+        startCamera(true); // auto-starts 5-second Auto-Scan hands-free
       } else if (mode === "report") {
         switchTab("medical");
         speakText(getLang().name === "Hindi" ? "रिपोर्ट रीडर खुल गया है।" : "Report Reader opened.");
