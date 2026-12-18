@@ -47,7 +47,7 @@
       100% { box-shadow: 0 0 0 0 rgba(15, 118, 110, 0); }
     }
     @media print {
-      header, nav, #sec-buildings, #sec-blind, label, #medicalModeToggle, #ui-disclaimer, #listenMedicalBtn, #whatsappShareBtn, #printCardBtn, #voiceLaunchBar, #helplineStrip, #heroBanner, #medLookupBox, #savedHistoryBox, #chatFab, #chatDrawer {
+      header, nav, #sec-buildings, #sec-blind, label, #medicalModeToggle, #ui-disclaimer, #listenMedicalBtn, #whatsappShareBtn, #printCardBtn, #voiceLaunchBar, #helplineStrip, #heroBanner, #medLookupBox, #savedHistoryBox, #chatFab, #chatDrawer, #heartMenuBackdrop, #heartMenuDrawer {
         display: none !important;
       }
       body {
@@ -63,19 +63,23 @@
 <body class="min-h-screen antialiased pb-24">
 
   <!-- Top Warm Header -->
-  <header class="bg-white/90 backdrop-blur-md border-b border-stone-200 sticky top-0 z-30 card-surface">
+  <header class="bg-white/90 backdrop-blur-md border-b border-stone-200 sticky top-0 z-30 card-surface shadow-sm">
     <div class="max-w-3xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-700 to-emerald-600 flex items-center justify-center text-white shadow-md shadow-teal-900/15">
+      <!-- Clickable Heart Icon + Sahayak -->
+      <button onclick="toggleHeartMenu()" title="Open all Sahayak tools" class="flex items-center gap-3 text-left group focus:outline-none">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-700 to-emerald-600 flex items-center justify-center text-white shadow-md shadow-teal-900/15 group-hover:scale-105 group-active:scale-95 transition">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
           </svg>
         </div>
         <div>
-          <h1 class="text-xl font-extrabold tracking-tight text-teal-900 leading-none">Sahayak</h1>
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-xl font-extrabold tracking-tight text-teal-900 leading-none">Sahayak</h1>
+            <span class="text-[10px] font-bold text-teal-700 bg-teal-50 border border-teal-200 px-1.5 py-0.5 rounded-md">MENU</span>
+          </div>
           <p id="ui-tagline" class="text-xs text-stone-500 mt-1 muted-text">Your companion for care & accessibility</p>
         </div>
-      </div>
+      </button>
 
       <!-- Accessibility, Language & Login Controls -->
       <div class="flex flex-wrap items-center gap-2">
@@ -108,6 +112,84 @@
       </div>
     </div>
   </header>
+
+  <!-- Heart Quick-Menu Backdrop & Drawer -->
+  <div id="heartMenuBackdrop" onclick="toggleHeartMenu()" class="hidden fixed inset-0 bg-slate-900/40 z-40"></div>
+  <aside id="heartMenuDrawer" class="hidden fixed top-0 left-0 h-full w-80 max-w-[85vw] bg-white z-50 shadow-2xl border-r border-stone-200 flex flex-col card-surface">
+    <div class="p-5 bg-gradient-to-br from-teal-800 to-emerald-700 text-white flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+          </svg>
+        </div>
+        <div>
+          <p class="font-extrabold text-base leading-none">Sahayak Menu</p>
+          <p class="text-[11px] text-teal-100 mt-1">All tools in one place</p>
+        </div>
+      </div>
+      <button onclick="toggleHeartMenu()" class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold text-sm">✕</button>
+    </div>
+
+    <div class="p-3 space-y-1.5 overflow-y-auto flex-1">
+      <button onclick="openFromMenu('buildings')" class="w-full p-3 rounded-2xl hover:bg-teal-50 text-left flex items-center gap-3 transition">
+        <span class="w-9 h-9 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center text-lg">♿</span>
+        <div>
+          <p class="font-bold text-sm text-stone-900">Places & Ramps</p>
+          <p class="text-[11px] text-stone-500">Check ramps, lifts & washrooms</p>
+        </div>
+      </button>
+
+      <button onclick="openFromMenu('blind')" class="w-full p-3 rounded-2xl hover:bg-teal-50 text-left flex items-center gap-3 transition">
+        <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-lg">👁️</span>
+        <div>
+          <p class="font-bold text-sm text-stone-900">Blind Guide</p>
+          <p class="text-[11px] text-stone-500">Camera & 5s Auto-Scan assistant</p>
+        </div>
+      </button>
+
+      <button onclick="openFromMenu('medical')" class="w-full p-3 rounded-2xl hover:bg-teal-50 text-left flex items-center gap-3 transition">
+        <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center text-lg">🩺</span>
+        <div>
+          <p class="font-bold text-sm text-stone-900">Report & Rx Reader</p>
+          <p class="text-[11px] text-stone-500">Plain-language lab & medicine guide</p>
+        </div>
+      </button>
+
+      <button onclick="toggleHeartMenu(); toggleChat();" class="w-full p-3 rounded-2xl hover:bg-teal-50 text-left flex items-center gap-3 transition">
+        <span class="w-9 h-9 rounded-xl bg-sky-100 text-sky-800 flex items-center justify-center text-lg">💬</span>
+        <div>
+          <p class="font-bold text-sm text-stone-900">Ask Sahayak Chat</p>
+          <p class="text-[11px] text-stone-500">Voice & text health/access Q&A</p>
+        </div>
+      </button>
+
+      <button onclick="toggleHeartMenu(); startHandsFreeCommand();" class="w-full p-3 rounded-2xl hover:bg-teal-50 text-left flex items-center gap-3 transition">
+        <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-800 flex items-center justify-center text-lg">🎙️</span>
+        <div>
+          <p class="font-bold text-sm text-stone-900">Voice Command</p>
+          <p class="text-[11px] text-stone-500">Say "Places", "Guide", or "Report"</p>
+        </div>
+      </button>
+
+      <button onclick="toggleHeartMenu(); sendSOS();" class="w-full p-3 rounded-2xl hover:bg-rose-50 text-left flex items-center gap-3 transition">
+        <span class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-lg">🆘</span>
+        <div>
+          <p class="font-bold text-sm text-rose-700">Emergency SOS Location</p>
+          <p class="text-[11px] text-stone-500">Share GPS coordinates on WhatsApp</p>
+        </div>
+      </button>
+    </div>
+
+    <div class="p-4 border-t border-stone-200 space-y-2">
+      {% if is_logged_in %}
+        <p class="text-xs text-stone-500 text-center">Signed in as <b class="text-stone-800">{{ user_name }}</b></p>
+        <a href="/logout" class="block w-full py-2.5 text-center rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-xs hover:bg-rose-100 transition">Logout</a>
+      {% else %}
+        <a href="/login" class="block w-full py-2.5 text-center rounded-xl bg-teal-700 text-white font-bold text-xs hover:bg-teal-800 transition">Login / Sign Up</a>
+      {% endif %}
+    </div>
+  </aside>
 
   <main class="max-w-3xl mx-auto px-4 pt-5 space-y-6">
 
@@ -275,7 +357,7 @@
       <div class="card-surface bg-white border border-stone-200 rounded-3xl p-4 shadow-sm space-y-4">
         <div class="text-center space-y-1">
           <h3 id="ui-blind-title" class="text-lg font-extrabold text-teal-900">Your Eyes on the Road</h3>
-          <p id="ui-blind-desc" class="text-sm text-stone-500 muted-text">Point your phone camera forward and tap the large button to hear signs and obstacles.</p>
+          <p id="ui-blind-desc" class="text-sm text-stone-500 muted-text">Single tap anywhere to scan • Double tap to repeat • Hold 1.5s for SOS</p>
         </div>
 
         <div class="rounded-2xl overflow-hidden border border-stone-200 bg-stone-900">
@@ -423,7 +505,7 @@
         tabBlind: "Blind Guide", tabBlindSub: "Voice road assistant",
         tabMedical: "Report Reader", tabMedicalSub: "Simple care guidance",
         searchPlaceholder: "Search hospital, bank, bus stand...", speak: "Speak", listen: "Listen",
-        blindTitle: "Your Eyes on the Road", blindDesc: "Point your phone camera forward and tap the large button to hear signs and obstacles.",
+        blindTitle: "Your Eyes on the Road", blindDesc: "Single tap anywhere to scan • Double tap to repeat • Hold 1.5s for SOS",
         startCam: "Turn On Camera Guide", scanBtn: "What Is In Front Of Me?",
         uploadLabel: "Upload or Take Photo of Report", uploadSub: "We will gently explain your report in plain language you can listen to.",
         summaryTag: "Your Care Summary", summaryTitle: "Simple Explanation", listenAgain: "Listen Again",
@@ -674,6 +756,20 @@
     let lastMedicalData = null;
     let currentMedicalMode = "medical";
     let autoScanTimer = null;
+
+    function toggleHeartMenu() {
+      document.getElementById("heartMenuBackdrop").classList.toggle("hidden");
+      document.getElementById("heartMenuDrawer").classList.toggle("hidden");
+    }
+
+    function openFromMenu(tab) {
+      toggleHeartMenu();
+      switchTab(tab);
+      if (tab === "blind") {
+        const video = document.getElementById("cameraFeed");
+        if (!video.srcObject) startCamera(true);
+      }
+    }
 
     function setMedicalMode(mode) {
       currentMedicalMode = mode;
@@ -1168,6 +1264,57 @@
         appendChatBubble("Network error. Please try again.", false);
       }
     }
+
+    // Whole-Screen Blind Gestures & Haptics
+    (function setupBlindGestures() {
+      const blindSection = document.getElementById("sec-blind");
+      if (!blindSection) return;
+      let lastTap = 0;
+      let pressTimer = null;
+      let longPressFired = false;
+
+      blindSection.addEventListener("touchstart", (e) => {
+        if (e.target.closest("button, a, input, select")) return;
+        longPressFired = false;
+        pressTimer = setTimeout(() => {
+          longPressFired = true;
+          if (navigator.vibrate) navigator.vibrate(600);
+          speakText("Sending SOS location.");
+          sendSOS();
+        }, 1500);
+      }, { passive: true });
+
+      blindSection.addEventListener("touchend", (e) => {
+        clearTimeout(pressTimer);
+        if (longPressFired || e.target.closest("button, a, input, select")) return;
+        const now = Date.now();
+        const delta = now - lastTap;
+        lastTap = now;
+
+        if (delta < 350 && delta > 0) {
+          const lastText = document.getElementById("navText")?.innerText;
+          if (lastText) {
+            if (navigator.vibrate) navigator.vibrate([80, 60, 80]);
+            speakText(lastText);
+          }
+        } else {
+          setTimeout(() => {
+            if (Date.now() - lastTap >= 350) {
+              const video = document.getElementById("cameraFeed");
+              if (!video.srcObject) {
+                if (navigator.vibrate) navigator.vibrate(100);
+                startCamera(true);
+              } else if (!document.getElementById("scanBtn").disabled) {
+                if (navigator.vibrate) navigator.vibrate(100);
+                scanSurroundings();
+              }
+            }
+          }, 360);
+        }
+      }, { passive: true });
+
+      blindSection.addEventListener("touchmove", () => clearTimeout(pressTimer), { passive: true });
+    })();
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
