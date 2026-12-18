@@ -162,6 +162,12 @@ def login():
     session["user_email"] = user["email"]
     return jsonify({"ok": True, "name": user["name"]})
 
+@app.route("/login")
+def login_page():
+    if "user_id" in session:
+        return redirect(url_for("index"))
+    return render_template("auth.html")
+
 @app.route("/logout")
 def logout():
     session.clear()
@@ -169,14 +175,17 @@ def logout():
 
 @app.route("/")
 def index():
-    if "user_id" not in session:
-        return render_template("auth.html")
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     rows = conn.execute("SELECT * FROM buildings ORDER BY id DESC").fetchall()
     conn.close()
     buildings = [dict(r) for r in rows]
-    return render_template("index.html", buildings=buildings, user_name=session.get("user_name", "User"))
+    return render_template(
+        "index.html",
+        buildings=buildings,
+        is_logged_in=("user_id" in session),
+        user_name=session.get("user_name", "")
+    )
 
 @app.route("/api/buildings/add", methods=["POST"])
 def add_building():
