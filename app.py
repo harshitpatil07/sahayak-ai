@@ -2,6 +2,8 @@ import os
 import json
 import re
 import sqlite3
+import urllib.request
+import urllib.parse
 from datetime import datetime
 from flask import Flask, render_template, request, jsonify, session, redirect, url_for
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -225,6 +227,46 @@ def flag_building():
     conn.commit()
     conn.close()
     return jsonify({"ok": True})
+
+@app.route("/api/nearby", methods=["POST"])
+def nearby_landmarks():
+    try:
+        data = request.get_json(force=True) or {}
+        lat = float(data.get("lat"))
+        lon = float(data.get("lon"))
+        radius = int(data.get("radius", 300))
+
+        query = f"""
+        [out:json][timeout:10];
+        (
+          node["name"](around:{radius},{lat},{lon})["amenity"~"hospital|pharmacy|clinic|bank|atm|bus_station|school|college|police"];
+          node["name"](around:{radius},{lat},{lon})["leisure"="park"];
+          way["name"](around:{radius},{lat},{lon})["leisure"="park"];
+        );
+        out center 8;
+        """
+        url = "https://overpass-api.de/api/interpreter?data=" + urllib.parse.quote(query)
+        req = urllib.request.Request(url, headers={"User-Agent": "SahayakApp/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            osm_data = json.loads(resp.read().decode("utf-8"))
+
+        places = []
+        seen = set()
+        for el in osm_data.get("elements", []):
+            tags = el.get("tags", {})
+            name = (tags.get("name") or "").strip()
+            if not name or name.lower() in seen:
+                continue
+            seen.add(name.lower())
+            kind = tags.get("amenity") or tags.get("leisure") or "landmark"
+            places.append({"name": name, "type": kind.replace("_", " ").title()})
+            if len(places) >= 5:
+                break
+
+        return jsonify({"places": places})
+    except Exception as e:
+        print("NEARBY ERROR:", repr(e))
+        return jsonify({"places": [], "error": str(e)}), 500
 
 @app.route("/api/analyze", methods=["POST"])
 def analyze():
