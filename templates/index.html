@@ -144,7 +144,7 @@
         <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-lg">👁️</span>
         <div>
           <p class="font-bold text-sm text-stone-900">Blind Guide</p>
-          <p class="text-[11px] text-stone-500">Camera & 5s Auto-Scan assistant</p>
+          <p class="text-[11px] text-stone-500">Camera, routes & 5s Auto-Scan</p>
         </div>
       </button>
 
@@ -379,6 +379,20 @@
           <button id="autoScanBtn" onclick="toggleAutoScan()" class="py-4 bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-base rounded-2xl shadow-sm transition">
             Auto-Scan: OFF
           </button>
+        </div>
+
+        <!-- Google Maps Route & Nearby Landmarks -->
+        <div class="soft-bg bg-teal-50/70 border border-teal-200 rounded-2xl p-4 space-y-3">
+          <p class="text-xs font-extrabold text-teal-900 uppercase tracking-wide">Route & Nearby Landmarks</p>
+          <div class="flex gap-2">
+            <input id="destInput" type="text" placeholder="Where to go? e.g. MG Park" class="flex-1 px-3 py-2 border border-teal-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            <button onclick="startVoiceDest()" class="bg-stone-800 hover:bg-stone-900 text-white px-3 py-2 rounded-xl text-xs font-bold">Mic</button>
+            <button onclick="openWalkingRoute()" class="bg-teal-700 hover:bg-teal-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">Go</button>
+          </div>
+          <button onclick="announceNearbyLandmarks()" class="w-full py-2.5 bg-white hover:bg-teal-100 border border-teal-300 text-teal-900 font-bold text-xs rounded-xl transition">
+            What Landmarks Are Ahead / Nearby?
+          </button>
+          <p id="nearbyResultText" class="text-xs text-teal-900 font-medium hidden"></p>
         </div>
 
         <div id="navResultBox" class="hidden p-5 rounded-2xl border-2 space-y-2">
@@ -1263,6 +1277,67 @@
       } catch (e) {
         appendChatBubble("Network error. Please try again.", false);
       }
+    }
+
+    // Google Maps Walking Route & Nearby Landmarks
+    function startVoiceDest() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return alert("Use Google Chrome for voice input.");
+      const rec = new SR();
+      rec.lang = getLang().code;
+      rec.onresult = (e) => {
+        document.getElementById("destInput").value = e.results[0][0].transcript;
+        openWalkingRoute();
+      };
+      rec.start();
+    }
+
+    function openWalkingRoute() {
+      const dest = document.getElementById("destInput").value.trim();
+      if (!dest) return speakText("Please say or type a destination first.");
+      speakText(`Opening walking directions to ${dest} in Google Maps.`);
+      const url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=walking`;
+      window.open(url, "_blank");
+    }
+
+    function announceNearbyLandmarks() {
+      const out = document.getElementById("nearbyResultText");
+      if (!navigator.geolocation) {
+        return speakText("Location is not supported on this device.");
+      }
+      out.classList.remove("hidden");
+      out.innerText = "Checking nearby parks, medical stores, and hospitals...";
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const { latitude, longitude } = pos.coords;
+          try {
+            const res = await fetch("/api/nearby", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ lat: latitude, lon: longitude, radius: 300 })
+            });
+            const data = await res.json();
+            if (!data.places || !data.places.length) {
+              const msg = "No named landmarks found within 300 meters.";
+              out.innerText = msg;
+              speakText(msg);
+              return;
+            }
+            const names = data.places.map(p => `${p.name} (${p.type})`).join(", ");
+            const msg = `Nearby as you keep moving: ${names}.`;
+            out.innerText = msg;
+            speakText(msg);
+          } catch (err) {
+            out.innerText = "Could not fetch nearby landmarks right now.";
+            speakText("Could not fetch nearby landmarks right now.");
+          }
+        },
+        () => {
+          out.innerText = "Please allow Location permission to hear nearby landmarks.";
+          speakText("Please allow location permission.");
+        }
+      );
     }
 
     // Whole-Screen Blind Gestures & Haptics
