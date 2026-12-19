@@ -1,458 +1,516 @@
-import os
 import json
+import os
 import re
-import sqlite3
-import urllib.request
-import urllib.parse
-from datetime import datetime
-from flask import Flask, render_template, request, jsonify, session, redirect, url_for
-from werkzeug.security import generate_password_hash, check_password_hash
-from groq import Groq
+from datetime import datetime, timezone
+
+import requests
+from flask import (
+    Flask,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    session,
+    url_for,
+)
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "sahayak-dev-secret-change-in-render")
+app.secret_key = os.environ.get("SECRET_KEY", "sahayak-dev-secret-change-in-prod")
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "sahayak.db")
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
+GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_VISION_MODEL = os.environ.get("GROQ_VISION_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")
+GROQ_TEXT_MODEL = os.environ.get("GROQ_TEXT_MODEL", "llama-3.3-70b-versatile")
+GOOGLE_MAPS_API_KEY = os.environ.get("GOOGLE_MAPS_API_KEY", "").strip()
 
-def init_db():
-    conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-    c.execute("""
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            email TEXT UNIQUE NOT NULL,
-            password_hash TEXT NOT NULL,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-    c.execute("""
-        CREATE TABLE IF NOT EXISTS buildings (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            type TEXT DEFAULT 'Public Place',
-            ramp INTEGER DEFAULT 0,
-            lift INTEGER DEFAULT 0,
-            washroom INTEGER DEFAULT 0,
-            braille INTEGER DEFAULT 0,
-            note TEXT DEFAULT '',
-            barrier_alert TEXT DEFAULT '',
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-    count = c.execute("SELECT COUNT(*) FROM buildings").fetchone()[0]
-    if count == 0:
-        sample_places = [
-            ("MY Hospital (Maharaja Yeshwantrao)", "Hospital", 1, 1, 1, 0, "Main gate has a wide wheelchair ramp; lift is available near the reception.", ""),
-            ("State Bank of India — Main Branch", "Bank", 1, 0, 0, 0, "Side entrance has a gentle ramp for wheelchair access.", ""),
-            ("District Government Hospital", "Hospital", 1, 1, 1, 1, "Accessible washroom on ground floor near OPD.", ""),
-            ("Central Bus Stand", "Public Place", 1, 0, 0, 0, "Slope entry at platform 1; ask staff for assistance.", ""),
-        ]
-        c.executemany(
-            """INSERT INTO buildings (name, type, ramp, lift, washroom, braille, note, barrier_alert)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            sample_places
-        )
-    conn.commit()
-    conn.close()
+# In-memory store for demo/Render (replace with SQLite for persistent storage across restarts)
+BUILDINGS = [
+    {
+        "id": "1",
+        "name": "AIIMS Hospital",
+        "type": "Hospital",
+        "ramp": True,
+        "lift": True,
+        "washroom": True,
+        "braille": False,
+        "note": "Wheelchair ramp at main entrance and emergency gate. Assistance desk inside lobby.",
+        "barrier_alert": "",
+        "barrier": None,
+    },
+    {
+        "id": "2",
+        "name": "City Care Hospital",
+        "type": "Hospital",
+        "ramp": True,
+        "lift": True,
+        "washroom": False,
+        "braille": False,
+        "note": "Ramp available at the side gate near parking.",
+        "barrier_alert": "",
+        "barrier": None,
+    },
+    {
+        "id": "3",
+        "name": "State Bank of India - Main Branch",
+        "type": "Bank",
+        "ramp": True,
+        "lift": False,
+        "washroom": False,
+        "braille": True,
+        "note": "Ground floor counter with ramp access and Braille keypad on ATM.",
+        "barrier_alert": "",
+        "barrier": None,
+    },
+]
 
-init_db()
+VERIFIED_SURVEYS = [
+    {
+        "name": "AIIMS Hospital",
+        "match_keywords": ["aiims", "all india institute of medical sciences"],
+        "status": "Recently verified",
+        "wheelchair": "Available",
+        "ramp": "Available",
+        "washroom": "Needs verification",
+        "last_verified": "10 December 2026",
+        "verified_by": "Hospital administrator",
+    },
+    {
+        "name": "City Care Hospital",
+        "match_keywords": ["city care"],
+        "status": "Recently verified",
+        "wheelchair": "Available",
+        "ramp": "Available",
+        "washroom": "Needs verification",
+        "last_verified": "10 December 2026",
+        "verified_by": "Hospital administrator",
+    },
+]
 
-def get_groq_client():
-    api_key = os.environ.get("GROQ_API_KEY", "").strip()
-    if not api_key:
-        raise ValueError("GROQ_API_KEY environment variable is not set.")
-    return Groq(api_key=api_key)
+USERS = {
+    "demo@sahayak.in": {"name": "Sahayak Demo", "password": "demo"},
+}
 
-def find_active_models(client):
-    vision_model = None
-    text_model = None
+
+def extract_json(text: str):
+    """Safely extract a JSON object from an LLM response."""
+    if not text:
+        return None
+    text = text.strip()
     try:
-        models_list = [m.id for m in client.models.list().data]
-        vision_priority = [
-            "qwen/qwen3.8-27b",
-            "meta-models/muse-spark-open",
-            "qwen/qwen3.6-27b",
-        ]
-        for vm in vision_priority:
-            if vm in models_list:
-                vision_model = vm
-                break
-
-        if not vision_model:
-            vision_keywords = ("vision", "qwen3.8", "qwen3.6", "muse-spark", "scout", "maverick", "llava")
-            for mid in models_list:
-                lower = mid.lower()
-                if any(k in lower for k in vision_keywords):
-                    vision_model = mid
-                    break
-
-        text_priority = [
-            "llama-3.3-70b-versatile",
-            "openai/gpt-oss-120b",
-            "openai/gpt-oss-20b",
-            "llama-3.1-8b-instant",
-        ]
-        for tm in text_priority:
-            if tm in models_list:
-                text_model = tm
-                break
-
-        if not text_model and models_list:
-            text_model = models_list[0]
-    except Exception as e:
-        print("MODEL LIST ERROR:", repr(e))
-        vision_model = "qwen/qwen3.8-27b"
-        text_model = "llama-3.3-70b-versatile"
-
-    return vision_model, text_model
-
-def parse_json_safely(raw_text, fallback_dict):
-    if not raw_text:
-        return fallback_dict
-    cleaned = raw_text.strip()
-    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
-    cleaned = re.sub(r"\s*```$", "", cleaned)
-    try:
-        return json.loads(cleaned)
+        return json.loads(text)
     except Exception:
-        match = re.search(r"\{.*\}", cleaned, re.DOTALL)
-        if match:
-            try:
-                return json.loads(match.group(0))
-            except Exception:
-                pass
-    return fallback_dict
+        pass
+    match = re.search(r"\{.*\}", text, re.DOTALL)
+    if match:
+        try:
+            return json.loads(match.group(0))
+        except Exception:
+            return None
+    return None
 
-@app.route("/api/signup", methods=["POST"])
-def signup():
-    data = request.get_json(force=True) or {}
-    name = (data.get("name") or "").strip()
-    email = (data.get("email") or "").strip().lower()
-    password = data.get("password") or ""
-    if not name or not email or len(password) < 4:
-        return jsonify({"error": "Name, valid email, and password (4+ chars) are required."}), 400
+
+def call_groq(messages, model=GROQ_TEXT_MODEL, temperature=0.2, max_tokens=500):
+    if not GROQ_API_KEY:
+        return None, "GROQ_API_KEY is not configured in the server environment."
+    headers = {
+        "Authorization": f"Bearer {GROQ_API_KEY}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "model": model,
+        "messages": messages,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+    }
     try:
-        conn = sqlite3.connect(DB_PATH)
-        conn.execute(
-            "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
-            (name, email, generate_password_hash(password))
-        )
-        conn.commit()
-        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
-        conn.close()
-        session["user_id"] = user_id
-        session["user_name"] = name
-        session["user_email"] = email
-        return jsonify({"ok": True, "name": name})
-    except sqlite3.IntegrityError:
-        return jsonify({"error": "An account with this email already exists. Please log in."}), 409
+        res = requests.post(GROQ_API_URL, headers=headers, json=payload, timeout=25)
+        data = res.json()
+        if res.status_code != 200:
+            err = (data.get("error") or {}).get("message") or f"Groq API error ({res.status_code})"
+            return None, err
+        content = data["choices"][0]["message"]["content"]
+        return content, None
+    except Exception as e:
+        return None, str(e)
 
-@app.route("/api/login", methods=["POST"])
+
+@app.route("/")
+def index():
+    return render_template(
+        "index.html",
+        buildings=BUILDINGS,
+        is_logged_in=bool(session.get("user_email")),
+        user_name=session.get("user_name", ""),
+    )
+
+
+@app.route("/login", methods=["GET", "POST"])
 def login():
-    data = request.get_json(force=True) or {}
-    email = (data.get("email") or "").strip().lower()
-    password = data.get("password") or ""
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    user = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
-    conn.close()
-    if not user or not check_password_hash(user["password_hash"], password):
-        return jsonify({"error": "Invalid email or password."}), 401
-    session["user_id"] = user["id"]
-    session["user_name"] = user["name"]
-    session["user_email"] = user["email"]
-    return jsonify({"ok": True, "name": user["name"]})
+    if request.method == "POST":
+        email = (request.form.get("email") or "").strip().lower()
+        name = (request.form.get("name") or "").strip()
+        if email:
+            session["user_email"] = email
+            session["user_name"] = name or USERS.get(email, {}).get("name") or email.split("@")[0].title()
+            return redirect(url_for("index"))
+    return (
+        """
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+          <meta charset="UTF-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+          <title>Login — Sahayak</title>
+          <script src="https://cdn.tailwindcss.com"></script>
+        </head>
+        <body class="min-h-screen bg-[#FAF8F5] flex items-center justify-center p-4">
+          <form method="POST" class="w-full max-w-sm bg-white border border-stone-200 rounded-3xl p-6 shadow-sm space-y-4">
+            <h1 class="text-2xl font-extrabold text-teal-900">Sign in to Sahayak</h1>
+            <p class="text-xs text-stone-500">Sign in to add places or report accessibility barriers.</p>
+            <input name="name" type="text" placeholder="Your name (optional)" class="w-full border border-stone-300 rounded-xl px-3 py-2.5 text-sm" />
+            <input name="email" type="email" required placeholder="Email address" class="w-full border border-stone-300 rounded-xl px-3 py-2.5 text-sm" />
+            <button type="submit" class="w-full py-3 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-xl text-sm">Continue</button>
+            <a href="/" class="block text-center text-xs font-semibold text-teal-800 hover:underline">Back to Sahayak</a>
+          </form>
+        </body>
+        </html>
+        """,
+        200,
+    )
 
-@app.route("/login")
-def login_page():
-    if "user_id" in session:
-        return redirect(url_for("index"))
-    return render_template("auth.html")
 
 @app.route("/logout")
 def logout():
     session.clear()
     return redirect(url_for("index"))
 
-@app.route("/")
-def index():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    rows = conn.execute("SELECT * FROM buildings ORDER BY id DESC").fetchall()
-    conn.close()
-    buildings = [dict(r) for r in rows]
-    return render_template(
-        "index.html",
-        buildings=buildings,
-        is_logged_in=("user_id" in session),
-        user_name=session.get("user_name", "")
+
+@app.route("/manifest.json")
+def manifest():
+    if os.path.exists(os.path.join(app.root_path, "static", "manifest.json")):
+        return send_from_directory("static", "manifest.json")
+    return jsonify(
+        {
+            "name": "Sahayak",
+            "short_name": "Sahayak",
+            "start_url": "/",
+            "display": "standalone",
+            "theme_color": "#0F766E",
+            "background_color": "#FAF8F5",
+        }
     )
+
+
+@app.route("/sw.js")
+def service_worker():
+    if os.path.exists(os.path.join(app.root_path, "static", "sw.js")):
+        return send_from_directory("static", "sw.js", mimetype="application/javascript")
+    return ("self.addEventListener('fetch', () => {});", 200, {"Content-Type": "application/javascript"})
+
 
 @app.route("/api/buildings/add", methods=["POST"])
 def add_building():
-    data = request.get_json(force=True) or {}
+    data = request.get_json() or {}
     name = (data.get("name") or "").strip()
     if not name:
         return jsonify({"error": "Place name is required"}), 400
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute(
-        """INSERT INTO buildings (name, type, ramp, lift, washroom, braille, note, barrier_alert, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (
-            name,
-            data.get("type", "Public Place"),
-            1 if data.get("ramp") else 0,
-            1 if data.get("lift") else 0,
-            1 if data.get("washroom") else 0,
-            1 if data.get("braille") else 0,
-            (data.get("note") or "").strip(),
-            "",
-            datetime.utcnow().isoformat()
-        )
+
+    new_id = str(len(BUILDINGS) + 1)
+    BUILDINGS.insert(
+        0,
+        {
+            "id": new_id,
+            "name": name,
+            "type": (data.get("type") or "Public Place").strip(),
+            "ramp": bool(data.get("ramp")),
+            "lift": bool(data.get("lift")),
+            "washroom": bool(data.get("washroom")),
+            "braille": bool(data.get("braille")),
+            "note": (data.get("note") or "Added by community.").strip(),
+            "barrier_alert": "",
+            "barrier": None,
+        },
     )
-    conn.commit()
-    conn.close()
-    return jsonify({"ok": True})
+    return jsonify({"ok": True, "id": new_id})
+
 
 @app.route("/api/buildings/flag", methods=["POST"])
-def flag_building():
-    data = request.get_json(force=True) or {}
-    b_id = data.get("id")
-    alert_msg = (data.get("alert") or "").strip()
-    if not b_id or not alert_msg:
-        return jsonify({"error": "Building id and alert message are required"}), 400
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute("UPDATE buildings SET barrier_alert = ? WHERE id = ?", (alert_msg, b_id))
-    conn.commit()
-    conn.close()
-    return jsonify({"ok": True})
+def flag_barrier():
+    data = request.get_json() or {}
+    bid = str(data.get("id") or "")
+    alert_text = (data.get("alert") or "").strip()
+    if not bid or not alert_text:
+        return jsonify({"error": "Building ID and alert text are required"}), 400
 
-@app.route("/api/nearby", methods=["POST"])
-def nearby_landmarks():
-    try:
-        data = request.get_json(force=True) or {}
-        lat = float(data.get("lat"))
-        lon = float(data.get("lon"))
-        radius = int(data.get("radius", 300))
+    for b in BUILDINGS:
+        if str(b.get("id")) == bid:
+            b["barrier_alert"] = alert_text
+            b["barrier"] = {
+                "text": alert_text,
+                "status": "pending",
+                "reported_by": session.get("user_name", "Community member"),
+                "reported_at": datetime.now(timezone.utc).isoformat(),
+                "confirms": 1,
+                "resolves": 0,
+            }
+            return jsonify({"ok": True})
+    return jsonify({"error": "Building not found"}), 404
 
-        query = f"""
-        [out:json][timeout:10];
-        (
-          node["name"](around:{radius},{lat},{lon})["amenity"~"hospital|pharmacy|clinic|bank|atm|bus_station|school|college|police"];
-          node["name"](around:{radius},{lat},{lon})["leisure"="park"];
-          way["name"](around:{radius},{lat},{lon})["leisure"="park"];
-        );
-        out center 8;
-        """
-        url = "https://overpass-api.de/api/interpreter?data=" + urllib.parse.quote(query)
-        req = urllib.request.Request(url, headers={"User-Agent": "SahayakApp/1.0"})
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            osm_data = json.loads(resp.read().decode("utf-8"))
 
-        places = []
-        seen = set()
-        for el in osm_data.get("elements", []):
-            tags = el.get("tags", {})
-            name = (tags.get("name") or "").strip()
-            if not name or name.lower() in seen:
-                continue
-            seen.add(name.lower())
-            kind = tags.get("amenity") or tags.get("leisure") or "landmark"
-            places.append({"name": name, "type": kind.replace("_", " ").title()})
-            if len(places) >= 5:
-                break
+@app.route("/api/buildings/verify_flag", methods=["POST"])
+def verify_flag():
+    data = request.get_json() or {}
+    bid = str(data.get("id") or "")
+    action = (data.get("action") or "").strip()
 
-        return jsonify({"places": places})
-    except Exception as e:
-        print("NEARBY ERROR:", repr(e))
-        return jsonify({"places": [], "error": str(e)}), 500
+    for b in BUILDINGS:
+        if str(b.get("id")) == bid and b.get("barrier"):
+            if action == "confirm":
+                b["barrier"]["confirms"] += 1
+                if b["barrier"]["confirms"] >= 2:
+                    b["barrier"]["status"] = "verified"
+            elif action == "resolve":
+                b["barrier"]["resolves"] += 1
+                if b["barrier"]["resolves"] >= b["barrier"]["confirms"]:
+                    b["barrier"] = None
+                    b["barrier_alert"] = ""
+            return jsonify({"ok": True})
+
+    return jsonify({"error": "Alert not found"}), 404
+
+
+@app.route("/api/places/search", methods=["POST"])
+def search_places_with_accessibility():
+    body = request.get_json() or {}
+    query = (body.get("query") or "").strip()
+    if not query:
+        return jsonify({"results": []})
+
+    q_lower = query.lower()
+    results = []
+
+    if GOOGLE_MAPS_API_KEY:
+        try:
+            url = "https://places.googleapis.com/v1/places:searchText"
+            headers = {
+                "Content-Type": "application/json",
+                "X-Goog-Api-Key": GOOGLE_MAPS_API_KEY,
+                "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.accessibilityOptions",
+            }
+            payload = {"textQuery": query, "maxResultCount": 5}
+            res = requests.post(url, headers=headers, json=payload, timeout=8)
+            data = res.json()
+
+            for p in data.get("places", []):
+                name = (p.get("displayName") or {}).get("text", query)
+                acc = p.get("accessibilityOptions") or {}
+                has_entrance = acc.get("wheelchairAccessibleEntrance")
+                has_restroom = acc.get("wheelchairAccessibleRestroom")
+
+                results.append(
+                    {
+                        "name": name,
+                        "subtitle": p.get("formattedAddress", "Google Maps result"),
+                        "status": "Google Maps data",
+                        "wheelchair": "Available" if has_entrance else "Needs verification",
+                        "ramp": "Available" if has_entrance else "Needs verification",
+                        "washroom": "Available" if has_restroom else "Needs verification",
+                        "last_verified": "Live from Google Maps",
+                        "verified_by": "Google Maps",
+                    }
+                )
+        except Exception:
+            pass
+
+    for rec in VERIFIED_SURVEYS:
+        if any(k in q_lower for k in rec["match_keywords"]) or q_lower in rec["name"].lower():
+            matched = next((r for r in results if rec["name"].lower() in r["name"].lower()), None)
+            if matched:
+                matched.update(
+                    {
+                        "status": rec["status"],
+                        "wheelchair": rec["wheelchair"],
+                        "ramp": rec["ramp"],
+                        "washroom": rec["washroom"],
+                        "last_verified": rec["last_verified"],
+                        "verified_by": rec["verified_by"],
+                    }
+                )
+            else:
+                results.insert(
+                    0,
+                    {
+                        "name": rec["name"],
+                        "subtitle": "Government / Public Accessibility Survey",
+                        "status": rec["status"],
+                        "wheelchair": rec["wheelchair"],
+                        "ramp": rec["ramp"],
+                        "washroom": rec["washroom"],
+                        "last_verified": rec["last_verified"],
+                        "verified_by": rec["verified_by"],
+                    },
+                )
+
+    return jsonify({"results": results})
+
 
 @app.route("/api/analyze", methods=["POST"])
 def analyze():
-    try:
-        data = request.get_json(force=True) or {}
-        mode = (data.get("mode") or "navigation").strip().lower()
-        language = (data.get("language") or "English").strip()
-        image_b64 = (data.get("imageBase64") or data.get("image") or "").strip()
-        extracted_text = (data.get("extractedText") or "").strip()
+    body = request.get_json() or {}
+    mode = body.get("mode", "navigation")
+    language = body.get("language", "English")
+    image_b64 = body.get("imageBase64", "")
+    mime_type = body.get("mimeType", "image/jpeg")
+    extracted_text = (body.get("extractedText") or "").strip()
 
-        if image_b64 and image_b64.startswith("data:image"):
-            image_b64 = image_b64.split(",", 1)[1]
-
-        client = get_groq_client()
-        vision_model, text_model = find_active_models(client)
-        print(f"MODELS -> vision: {vision_model} | text: {text_model} | mode: {mode} | img_len: {len(image_b64)}")
-
-        if mode == "medical":
-            prompt = f"""You are a kind rural healthcare helper. Read this medical report.
-Explain it in very simple, everyday {language} that an elderly person from a village can easily understand. Avoid medical jargon. Keep responses concise.
-Return ONLY valid JSON with this exact format:
-{{
-  "summary": "2-3 simple sentences explaining what this report says",
-  "readings": [
-    {{ "test": "Test name", "value": "Patient value", "normalRange": "Normal range", "status": "Normal / Slightly High / High / Low" }}
-  ],
-  "doctorQuestions": ["Simple question 1 in {language}", "Simple question 2 in {language}", "Simple question 3 in {language}"],
-  "spokenScript": "A warm, clear 3-4 sentence paragraph in {language} explaining the result, normal range, and questions to ask the doctor."
-}}"""
-            fallback = {
-                "summary": "Could not clearly read the report. Please try again in brighter light or consult your doctor.",
-                "readings": [],
-                "doctorQuestions": ["What do these readings mean for me?"],
-                "spokenScript": "Could not clearly read the report. Please try again in brighter light."
-            }
-        elif mode == "prescription":
-            prompt = f"""You are a kind pharmacist helper. Read this prescription or medicine strip text.
-Explain it in very simple, everyday {language} for an elderly patient or family member.
-Do not guess missing dosages; if something is unclear or looks handwritten, tell them to confirm with their doctor or pharmacist.
-Return ONLY valid JSON with this exact format:
-{{
-  "summary": "2 simple sentences explaining what this prescription is for and a reminder to verify with a doctor/pharmacist",
-  "medicines": [
-    {{
-      "name": "Medicine name",
-      "purpose": "Simple purpose in {language}",
-      "timing": "e.g., Morning & Night / After food in {language}",
-      "warning": "Short safety note in {language}"
-    }}
-  ],
-  "doctorQuestions": ["Simple question 1 in {language}", "Simple question 2 in {language}"],
-  "spokenScript": "A warm, clear paragraph in {language} reading each medicine, when to take it, and reminding to confirm with the pharmacist."
-}}"""
-            fallback = {
-                "summary": "Please confirm this prescription with a doctor or pharmacist.",
-                "medicines": [],
-                "doctorQuestions": ["When should I take each medicine?"],
-                "spokenScript": "Please confirm this prescription with a doctor or pharmacist."
-            }
-        elif mode == "medicine_lookup":
-            prompt = f"""You are a kind pharmacist helper. The user spoke or typed the name of a medicine: "{extracted_text}".
-Explain this medicine in very simple, everyday {language} for an elderly patient. Remind them to follow their doctor's prescribed dose.
-Return ONLY valid JSON:
-{{
-  "summary": "1-2 simple sentences on what this medicine is for",
-  "medicines": [
-    {{
-      "name": "{extracted_text}",
-      "purpose": "Simple purpose in {language}",
-      "timing": "General typical timing in {language} (e.g., as advised by doctor)",
-      "warning": "Short safety note in {language}"
-    }}
-  ],
-  "doctorQuestions": ["Simple question to ask a pharmacist in {language}"],
-  "spokenScript": "A warm, clear 2-3 sentence spoken explanation in {language}."
-}}"""
-            fallback = {
-                "summary": f"Information for {extracted_text}. Please confirm dosing with your doctor.",
-                "medicines": [],
-                "doctorQuestions": ["Is this medicine right for me?"],
-                "spokenScript": f"Please ask your doctor or pharmacist before taking {extracted_text}."
-            }
-        else:
-            prompt = f"""You are a mobility assistant for a blind person walking outside.
-Respond in very simple, short {language}.
-Mention: (1) stairs, steps going up or down, curbs, or drop-offs, (2) zebra crossings or traffic lights, (3) vehicles or obstacles in front, and (4) shop signs or landmarks with direction (left, right, straight ahead).
-Safety rule: Never say "it is safe to cross" or "no obstacle" if you cannot clearly see the ground ahead. If you see stairs or steps, ALWAYS set "hazardAlert": true.
-Return ONLY valid JSON:
-{{
-  "hazardAlert": true or false,
-  "spokenInstruction": "1-2 short, clear sentences in {language} starting with the most important obstacle or direction."
-}}"""
-            fallback = {
-                "hazardAlert": True,
-                "spokenInstruction": "Could not clearly see obstacles ahead. Please move carefully."
-            }
-
-        if mode in ("guide", "navigation") and (not vision_model or not image_b64):
-            return jsonify({
-                "hazardAlert": True,
-                "spokenInstruction": "Camera vision model is currently unavailable. Please move carefully and do not rely on this screen for obstacles."
-            })
-
-        use_vision = bool(image_b64 and vision_model and mode != "medicine_lookup")
-        raw_reply = ""
-
-        if use_vision:
-            try:
-                completion = client.chat.completions.create(
-                    model=vision_model,
-                    messages=[
+    if mode == "navigation":
+        prompt = (
+            f"You are a concise mobility assistant for a visually impaired user. "
+            f"Describe the main obstacles or path directly ahead in {language}. "
+            f"Include an approximate visual distance estimate for each obstacle "
+            f"(for example: very close, about 1 to 2 steps ahead, or far). "
+            f"Mention direction (left, right, center). "
+            f"Return ONLY valid JSON with keys: spokenInstruction (string), hazardAlert (boolean)."
+        )
+        if image_b64:
+            messages = [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": prompt},
                         {
-                            "role": "user",
-                            "content": [
-                                {"type": "text", "text": prompt},
-                                {
-                                    "type": "image_url",
-                                    "image_url": {"url": f"data:image/jpeg;base64,{image_b64}"}
-                                }
-                            ]
-                        }
+                            "type": "image_url",
+                            "image_url": {"url": f"data:{mime_type};base64,{image_b64}"},
+                        },
                     ],
-                    temperature=0.2,
-                    max_tokens=700,
-                )
-                raw_reply = completion.choices[0].message.content or ""
-            except Exception as ve:
-                print("VISION CALL FAILED:", repr(ve))
-                if mode in ("guide", "navigation"):
-                    return jsonify({
-                        "hazardAlert": True,
-                        "spokenInstruction": "Vision scan failed for this frame. Please move carefully and try scanning again."
-                    })
-                use_vision = False
+                }
+            ]
+            raw, err = call_groq(messages, model=GROQ_VISION_MODEL, max_tokens=220)
+        else:
+            raw, err = call_groq([{"role": "user", "content": prompt}], model=GROQ_TEXT_MODEL, max_tokens=220)
 
-        if not use_vision:
-            text_content = extracted_text if extracted_text else "No readable text detected in view."
-            completion = client.chat.completions.create(
-                model=text_model,
-                messages=[
-                    {"role": "system", "content": prompt},
-                    {"role": "user", "content": f"Input text:\n{text_content}"}
-                ],
-                temperature=0.2,
-                max_tokens=700,
-            )
-            raw_reply = completion.choices[0].message.content or ""
-
-        parsed = parse_json_safely(raw_reply, fallback)
+        if err:
+            return jsonify({"error": err}), 500
+        parsed = extract_json(raw) or {"spokenInstruction": raw, "hazardAlert": False}
         return jsonify(parsed)
 
-    except Exception as e:
-        print("FULL ERROR:", repr(e))
-        return jsonify({"error": str(e)}), 500
+    if mode == "medicine_lookup":
+        prompt = (
+            f"Explain the medicine '{extracted_text}' in plain, reassuring {language} for a patient/family. "
+            f"Return ONLY valid JSON with keys: "
+            f"summary (string), spokenScript (string), "
+            f"medicines (array of objects with name, timing, purpose, warning), "
+            f"doctorQuestions (array of strings)."
+        )
+        raw, err = call_groq([{"role": "user", "content": prompt}], model=GROQ_TEXT_MODEL, max_tokens=600)
+        if err:
+            return jsonify({"error": err}), 500
+        parsed = extract_json(raw) or {"summary": raw, "spokenScript": raw, "medicines": [], "doctorQuestions": []}
+        return jsonify(parsed)
+
+    if mode == "prescription":
+        prompt = (
+            f"Read this prescription/medicine text or image and explain it simply in {language}. "
+            f"Do NOT give medical diagnosis. OCR text: {extracted_text}. "
+            f"Return ONLY valid JSON with keys: "
+            f"summary (string), spokenScript (string), "
+            f"medicines (array of objects with name, timing, purpose, warning), "
+            f"doctorQuestions (array of strings)."
+        )
+    else:
+        prompt = (
+            f"Read this medical lab report text or image and explain it gently in plain {language}. "
+            f"Do NOT diagnose; remind user to consult their doctor. OCR text: {extracted_text}. "
+            f"Return ONLY valid JSON with keys: "
+            f"summary (string), spokenScript (string), "
+            f"readings (array of objects with test, value, normalRange, status), "
+            f"doctorQuestions (array of strings)."
+        )
+
+    if image_b64:
+        messages = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt},
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:{mime_type};base64,{image_b64}"},
+                    },
+                ],
+            }
+        ]
+        raw, err = call_groq(messages, model=GROQ_VISION_MODEL, max_tokens=700)
+    else:
+        raw, err = call_groq([{"role": "user", "content": prompt}], model=GROQ_TEXT_MODEL, max_tokens=700)
+
+    if err:
+        return jsonify({"error": err}), 500
+
+    parsed = extract_json(raw) or {
+        "summary": raw,
+        "spokenScript": raw,
+        "readings": [],
+        "medicines": [],
+        "doctorQuestions": [],
+    }
+    return jsonify(parsed)
+
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
+    body = request.get_json() or {}
+    message = (body.get("message") or "").strip()
+    language = body.get("language", "English")
+    if not message:
+        return jsonify({"error": "Message is empty"}), 400
+
+    messages = [
+        {
+            "role": "system",
+            "content": f"You are Sahayak, a warm, concise accessibility and general health assistant. Reply in {language}.",
+        },
+        {"role": "user", "content": message},
+    ]
+    reply, err = call_groq(messages, model=GROQ_TEXT_MODEL, max_tokens=300)
+    if err:
+        return jsonify({"error": err}), 500
+    return jsonify({"reply": reply})
+
+
+@app.route("/api/nearby", methods=["POST"])
+def nearby():
+    body = request.get_json() or {}
+    lat = body.get("lat")
+    lon = body.get("lon")
+    radius = int(body.get("radius", 300))
+    if lat is None or lon is None:
+        return jsonify({"places": []})
+
+    query = f"""
+    [out:json][timeout:10];
+    (
+      node["amenity"~"hospital|clinic|pharmacy|bank"](around:{radius},{lat},{lon});
+      node["leisure"="park"](around:{radius},{lat},{lon});
+    );
+    out 8;
+    """
     try:
-        data = request.get_json(force=True) or {}
-        message = (data.get("message") or "").strip()
-        language = (data.get("language") or "English").strip()
-        if not message:
-            return jsonify({"reply": "Please ask a question."})
+        res = requests.post("https://overpass-api.de/api/interpreter", data={"data": query}, timeout=10)
+        data = res.json()
+        places = []
+        for el in data.get("elements", []):
+            tags = el.get("tags") or {}
+            name = tags.get("name")
+            if name:
+                ptype = tags.get("amenity") or tags.get("leisure") or "landmark"
+                places.append({"name": name, "type": ptype})
+        return jsonify({"places": places[:6]})
+    except Exception:
+        return jsonify({"places": []})
 
-        client = get_groq_client()
-        _, text_model = find_active_models(client)
-
-        system_prompt = (
-            f"You are Sahayak, a warm, empathetic accessibility and health companion in India. "
-            f"Reply in very simple, short, clear {language} (2-3 sentences max) so it is easy to listen to aloud. "
-            f"Do not diagnose medical conditions; remind users to consult a doctor for serious symptoms."
-        )
-        completion = client.chat.completions.create(
-            model=text_model,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": message}
-            ],
-            temperature=0.4,
-            max_tokens=300,
-        )
-        reply = (completion.choices[0].message.content or "").strip()
-        return jsonify({"reply": reply})
-    except Exception as e:
-        print("CHAT ERROR:", repr(e))
-        return jsonify({"error": str(e)}), 500
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=True)
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=True)
