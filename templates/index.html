@@ -357,7 +357,7 @@
       <div class="card-surface bg-white border border-stone-200 rounded-3xl p-4 shadow-sm space-y-4">
         <div class="text-center space-y-1">
           <h3 id="ui-blind-title" class="text-lg font-extrabold text-teal-900">Your Eyes on the Road</h3>
-          <p id="ui-blind-desc" class="text-sm text-stone-500 muted-text">Single tap anywhere to scan • Double tap to repeat • Hold 1.5s for SOS</p>
+          <p id="ui-blind-desc" class="text-sm text-stone-500 muted-text">Single tap to scan • Double tap to repeat • 3–4 taps for Guide • Hold 5s for SOS</p>
         </div>
 
         <div class="rounded-2xl overflow-hidden border border-stone-200 bg-stone-900">
@@ -519,7 +519,7 @@
         tabBlind: "Blind Guide", tabBlindSub: "Voice road assistant",
         tabMedical: "Report Reader", tabMedicalSub: "Simple care guidance",
         searchPlaceholder: "Search hospital, bank, bus stand...", speak: "Speak", listen: "Listen",
-        blindTitle: "Your Eyes on the Road", blindDesc: "Single tap anywhere to scan • Double tap to repeat • Hold 1.5s for SOS",
+        blindTitle: "Your Eyes on the Road", blindDesc: "Single tap to scan • Double tap to repeat • 3–4 taps for Guide • Hold 5s for SOS",
         startCam: "Turn On Camera Guide", scanBtn: "What Is In Front Of Me?",
         uploadLabel: "Upload or Take Photo of Report", uploadSub: "We will gently explain your report in plain language you can listen to.",
         summaryTag: "Your Care Summary", summaryTitle: "Simple Explanation", listenAgain: "Listen Again",
@@ -1340,28 +1340,14 @@
       );
     }
 
-    // Whole-Screen Blind Gestures & Haptics
+    // Blind Guide Tap Gestures (single tap scan, double tap repeat)
     (function setupBlindGestures() {
       const blindSection = document.getElementById("sec-blind");
       if (!blindSection) return;
       let lastTap = 0;
-      let pressTimer = null;
-      let longPressFired = false;
-
-      blindSection.addEventListener("touchstart", (e) => {
-        if (e.target.closest("button, a, input, select")) return;
-        longPressFired = false;
-        pressTimer = setTimeout(() => {
-          longPressFired = true;
-          if (navigator.vibrate) navigator.vibrate(600);
-          speakText("Sending SOS location.");
-          sendSOS();
-        }, 1500);
-      }, { passive: true });
 
       blindSection.addEventListener("touchend", (e) => {
-        clearTimeout(pressTimer);
-        if (longPressFired || e.target.closest("button, a, input, select")) return;
+        if (e.target.closest("button, a, input, select")) return;
         const now = Date.now();
         const delta = now - lastTap;
         lastTap = now;
@@ -1387,9 +1373,53 @@
           }, 360);
         }
       }, { passive: true });
-
-      blindSection.addEventListener("touchmove", () => clearTimeout(pressTimer), { passive: true });
     })();
+
+    // Global Gestures: 3–4 Quick Taps to Open Blind Guide + 5-Second Hold for SOS
+    let guideTapCount = 0;
+    let guideTapTimer = null;
+    let sosHoldTimer = null;
+    let sosStartX = 0;
+    let sosStartY = 0;
+
+    function openBlindGuide() {
+      if (navigator.vibrate) navigator.vibrate([80, 50, 80]);
+      switchTab("blind");
+      const video = document.getElementById("cameraFeed");
+      if (video && !video.srcObject) startCamera(true);
+    }
+
+    document.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("input, textarea, select, button, a")) return;
+
+      sosStartX = e.clientX;
+      sosStartY = e.clientY;
+
+      clearTimeout(sosHoldTimer);
+      sosHoldTimer = setTimeout(() => {
+        if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 500]);
+        speakText("Sending SOS location.");
+        sendSOS();
+      }, 5000);
+
+      guideTapCount++;
+      clearTimeout(guideTapTimer);
+      guideTapTimer = setTimeout(() => {
+        if (guideTapCount >= 3 && guideTapCount <= 4) {
+          openBlindGuide();
+        }
+        guideTapCount = 0;
+      }, 600);
+    });
+
+    const cancelSosHold = () => clearTimeout(sosHoldTimer);
+    document.addEventListener("pointerup", cancelSosHold);
+    document.addEventListener("pointercancel", cancelSosHold);
+    document.addEventListener("pointermove", (e) => {
+      if (Math.hypot(e.clientX - sosStartX, e.clientY - sosStartY) > 15) {
+        cancelSosHold();
+      }
+    });
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
