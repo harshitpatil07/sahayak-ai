@@ -145,7 +145,7 @@
         <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-lg">👁️</span>
         <div>
           <p class="font-bold text-sm text-stone-900">Blind Guide</p>
-          <p class="text-[11px] text-stone-500">Camera, live map & 5s Auto-Scan</p>
+          <p class="text-[11px] text-stone-500">Camera, live map & 15s Auto-Scan</p>
         </div>
       </button>
 
@@ -757,7 +757,7 @@
 
     const VOICE_PACK = {
       English: {
-        cameraStarted: "Camera started. Auto-scan is ready to announce obstacles.",
+        cameraStarted: "Camera started. Tap What Is In Front Of Me to scan obstacles.",
         showingResults: (q) => `Showing results for ${q}`,
         building: (d) => `${d.name}. Wheelchair ramp is ${d.ramp === "true" ? "available" : "not available"}. Lift is ${d.lift === "true" ? "available" : "not available"}. Disabled washroom is ${d.washroom === "true" ? "available" : "not available"}. ${d.note}`
       },
@@ -783,7 +783,7 @@
     let destMarker = null;
     let routeLine = null;
     let watchId = null;
-    let activeDest = null; // { lat, lng, name }
+    let activeDest = null;
     let lastRouteFetchPos = null;
     let lastSpokenStep = "";
 
@@ -968,7 +968,7 @@
       switchTab(tab);
       if (tab === "blind") {
         const video = document.getElementById("cameraFeed");
-        if (!video.srcObject) startCamera(true);
+        if (!video.srcObject) startCamera(false);
       }
     }
 
@@ -1160,7 +1160,7 @@
           speakText(getLang().name === "Hindi" ? "रिपोर्ट रीडर खुल गया है।" : getLang().name === "Marathi" ? "रिपोर्ट रीडर उघडला आहे." : "Report Reader opened.");
         } else if (cmd.includes("guide") || cmd.includes("camera") || cmd.includes("गाइड") || cmd.includes("blind")) {
           switchTab("blind");
-          startCamera();
+          startCamera(false);
         } else if (cmd.includes("place") || cmd.includes("ramp") || cmd.includes("जगह") || cmd.includes("स्थान") || cmd.includes("ठिकाण")) {
           switchTab("buildings");
           speakText(getLang().name === "Hindi" ? "स्थान और रैंप खुल गया है।" : getLang().name === "Marathi" ? "ठिकाणे आणि रॅम्प उघडले आहे." : "Places and Ramps opened.");
@@ -1209,26 +1209,34 @@
         return;
       }
       const video = document.getElementById("cameraFeed");
-      if (!video.srcObject) startCamera();
-      btn.innerText = "Auto-Scan: ON";
+      if (!video.srcObject) startCamera(false);
+      btn.innerText = "Auto-Scan: ON (15s)";
       btn.className = "py-4 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-base rounded-2xl shadow-sm transition";
       scanSurroundings();
       autoScanTimer = setInterval(() => {
         if (!document.getElementById("scanBtn").disabled) scanSurroundings();
-      }, 5000);
+      }, 15000);
     }
 
     async function scanSurroundings() {
       const video = document.getElementById("cameraFeed");
       const scanBtn = document.getElementById("scanBtn");
+      if (!video.videoWidth || !video.videoHeight) {
+        scanBtn.innerText = (UI_TEXT[getLang().name] || UI_TEXT.English).scanBtn;
+        scanBtn.disabled = false;
+        return;
+      }
+
       scanBtn.innerText = "Listening to your surroundings...";
       scanBtn.disabled = true;
 
+      const maxW = 480;
+      const scale = Math.min(1, maxW / video.videoWidth);
       const canvas = document.createElement("canvas");
-      canvas.width = video.videoWidth || 640;
-      canvas.height = video.videoHeight || 480;
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
       canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.5);
       const base64 = dataUrl.split(",")[1];
 
       try {
@@ -1554,7 +1562,7 @@
               const video = document.getElementById("cameraFeed");
               if (!video.srcObject) {
                 if (navigator.vibrate) navigator.vibrate(100);
-                startCamera(true);
+                startCamera(false);
               } else if (!document.getElementById("scanBtn").disabled) {
                 if (navigator.vibrate) navigator.vibrate(100);
                 scanSurroundings();
@@ -1576,7 +1584,7 @@
       if (navigator.vibrate) navigator.vibrate([80, 50, 80]);
       switchTab("blind");
       const video = document.getElementById("cameraFeed");
-      if (video && !video.srcObject) startCamera(true);
+      if (video && !video.srcObject) startCamera(false);
     }
 
     document.addEventListener("pointerdown", (e) => {
@@ -1622,7 +1630,7 @@
       const mode = params.get("mode");
       if (mode === "guide") {
         switchTab("blind");
-        startCamera(true);
+        startCamera(false);
       } else if (mode === "report") {
         switchTab("medical");
         speakText(getLang().name === "Hindi" ? "रिपोर्ट रीडर खुल गया है।" : "Report Reader opened.");
