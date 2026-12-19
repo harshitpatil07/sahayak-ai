@@ -50,7 +50,7 @@
       100% { box-shadow: 0 0 0 0 rgba(15, 118, 110, 0); }
     }
     @media print {
-      header, nav, #sec-buildings, #sec-blind, label, #medicalModeToggle, #ui-disclaimer, #listenMedicalBtn, #whatsappShareBtn, #printCardBtn, #voiceLaunchBar, #helplineStrip, #heroBanner, #medLookupBox, #savedHistoryBox, #chatFab, #chatDrawer, #heartMenuBackdrop, #heartMenuDrawer, #medicalLoadingBox {
+      header, nav, #sec-buildings, #sec-blind, label, #medicalModeToggle, #ui-disclaimer, #listenMedicalBtn, #whatsappShareBtn, #printCardBtn, #voiceLaunchBar, #helplineStrip, #heroBanner, #medLookupBox, #chatFab, #chatDrawer, #heartMenuBackdrop, #heartMenuDrawer, #medicalLoadingBox, #privacyBadge {
         display: none !important;
       }
       body {
@@ -263,11 +263,17 @@
     <!-- TAB 1: PLACES & RAMPS -->
     <section id="sec-buildings" class="space-y-4">
       <div class="card-surface bg-white border border-stone-200 rounded-2xl p-2 flex gap-2 shadow-sm">
-        <input id="searchInput" oninput="filterBuildings()" type="text" placeholder="Search hospital, bank, bus stand..." class="flex-1 bg-transparent px-3 py-2.5 text-base focus:outline-none" />
-        <button id="ui-speak-btn" onclick="startVoiceSearch()" class="bg-teal-700 hover:bg-teal-800 text-white px-5 rounded-xl font-bold text-sm flex items-center gap-1.5 transition">
+        <input id="searchInput" oninput="filterBuildings()" onkeydown="if(event.key==='Enter') searchLivePlace()" type="text" placeholder="Search AIIMS Hospital, bank, bus stand..." class="flex-1 bg-transparent px-3 py-2.5 text-base focus:outline-none" />
+        <button onclick="searchLivePlace()" class="bg-stone-800 hover:bg-stone-900 text-white px-4 rounded-xl font-bold text-sm transition">
+          Search
+        </button>
+        <button id="ui-speak-btn" onclick="startVoiceSearch()" class="bg-teal-700 hover:bg-teal-800 text-white px-4 rounded-xl font-bold text-sm flex items-center gap-1.5 transition">
           Speak
         </button>
       </div>
+
+      <!-- Live Google Maps + Government Survey Search Results Card -->
+      <div id="livePlaceResult" class="hidden space-y-3"></div>
 
       <div class="flex justify-end">
         <button onclick="toggleAddPlaceForm()" class="text-xs font-bold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 px-3.5 py-2 rounded-xl transition">
@@ -433,6 +439,12 @@
         <input type="file" accept="image/*" capture="environment" onchange="handleReportUpload(event)" class="hidden" />
       </label>
 
+      <!-- Zero Saved Data Privacy Reassurance -->
+      <div id="privacyBadge" class="flex items-center justify-center gap-2 text-xs font-semibold text-teal-800 bg-teal-50/70 border border-teal-200/80 rounded-xl px-3 py-2">
+        <span>🔒</span>
+        <span>Your report is analyzed over HTTPS and is <b>not saved</b> on our server or this device.</span>
+      </div>
+
       <!-- Loading Indicator for Report / Medicine Reading -->
       <div id="medicalLoadingBox" class="hidden card-surface bg-teal-50 border border-teal-200 rounded-2xl p-4 flex items-center gap-3 shadow-sm">
         <div class="w-5 h-5 border-2 border-teal-700 border-t-transparent rounded-full animate-spin shrink-0"></div>
@@ -485,14 +497,6 @@
           Note: Sahayak explains reports in simple words to support conversations with your doctor. It does not replace professional medical advice.
         </p>
       </div>
-
-      <div id="savedHistoryBox" class="card-surface bg-white border border-stone-200 rounded-3xl p-4 shadow-sm space-y-2">
-        <div class="flex items-center justify-between">
-          <h3 class="font-extrabold text-sm text-teal-900">Recent Saved Scans</h3>
-          <button onclick="clearScanHistory()" class="text-[11px] font-bold text-stone-500 hover:text-rose-600">Clear</button>
-        </div>
-        <div id="savedHistoryList" class="space-y-2 text-sm"></div>
-      </div>
     </section>
 
   </main>
@@ -530,7 +534,7 @@
         tabPlaces: "Places & Ramps", tabPlacesSub: "Check before you go",
         tabBlind: "Blind Guide", tabBlindSub: "Voice road assistant",
         tabMedical: "Report Reader", tabMedicalSub: "Simple care guidance",
-        searchPlaceholder: "Search hospital, bank, bus stand...", speak: "Speak", listen: "Listen",
+        searchPlaceholder: "Search AIIMS Hospital, bank, bus stand...", speak: "Speak", listen: "Listen",
         blindTitle: "Your Eyes on the Road", blindDesc: "Single tap to scan • Double tap to repeat • 3–4 taps for Guide • Hold 5s for SOS",
         startCam: "Turn On Camera Guide", scanBtn: "What Is In Front Of Me?",
         uploadLabel: "Upload or Take Photo of Report", uploadSub: "We will gently explain your report in plain language you can listen to.",
@@ -554,210 +558,6 @@
         summaryTag: "आपका स्वास्थ्य सारांश", summaryTitle: "सरल व्याख्या", listenAgain: "फिर से सुनें",
         questionsTitle: "आप डॉक्टर से ये सवाल पूछ सकते हैं",
         disclaimer: "नोट: सहायक रिपोर्ट को सरल शब्दों में समझाने के लिए है। यह डॉक्टर की सलाह का विकल्प नहीं है।"
-      },
-      Bhojpuri: {
-        tagline: "देखभाल आ सुगमता खातिर रउरा साथी",
-        badge: "मरीज, डॉक्टर आ परिवार खातिर संवेदनशीलता से बनावल",
-        heroTitle: "रउरा के समझे, आजादी से चले आ सुने जाए के पूरा हक बा।",
-        heroDesc: "घर से निकले से पहिले रैंप देखे के होखे, बाहर सुरक्षित चले के होखे, भा केहू के मेडिकल रिपोर्ट समझे के होखे—सहायक रउरा साथे बा।",
-        sos: "आपातकालीन SOS", ambulance: "एम्बुलेंस", elder: "बुजुर्ग हेल्पलाइन",
-        tabPlaces: "जगह आ रैंप", tabPlacesSub: "जाये से पहिले जांचीं",
-        tabBlind: "नेत्रहीन गाइड", tabBlindSub: "आवाज़ सड़क मददगार",
-        tabMedical: "रिपोर्ट रीडर", tabMedicalSub: "सरल स्वास्थ्य जानकारी",
-        searchPlaceholder: "अस्पताल, बैंक, बस स्टैंड खोजीं...", speak: "बोलीं", listen: "सुनीं",
-        blindTitle: "सड़क पर रउरा आँख", blindDesc: "फोन के कैमरा आगे राखीं आ सामने के बाधा भा बोर्ड सुने खातिर बड़ बटन दबाईं।",
-        startCam: "कैमरा गाइड चालू करीं", scanBtn: "हमरा सामने का बा?",
-        uploadLabel: "रिपोर्ट अपलोड करीं भा फोटो लीं", uploadSub: "हम रउरा रिपोर्ट के आसान भाषा में समझाएम, जेकरा के सुन सकत बानी।",
-        summaryTag: "रउरा स्वास्थ्य सारांश", summaryTitle: "आसान व्याख्या", listenAgain: "फेर से सुनीं",
-        questionsTitle: "रउरा डॉक्टर से ई सवाल पूछ सकत बानी",
-        disclaimer: "नोट: सहायक रिपोर्ट के सरल शब्द में समझाये खातिर बा। ई डॉक्टर के सलाह के विकल्प नइखे।"
-      },
-      Marathi: {
-        tagline: "काळजी आणि सुलभतेसाठी तुमचा सोबती",
-        badge: "रुग्ण, डॉक्टर आणि कुटुंबांसाठी आपुलकीने तयार केलेले",
-        heroTitle: "तुम्हाला समजण्याचा, मुक्तपणे फिरण्याचा आणि ऐकले जाण्याचा अधिकार आहे.",
-        heroDesc: "घराबाहेर पडण्यापूर्वी रॅम्प तपासायचा असो, सुरक्षित चालायचे असो किंवा वैद्यकीय रिपोर्ट समजून घ्यायचा असो—सहायक सदैव तुमच्या सोबत आहे.",
-        sos: "आपत्कालीन SOS", ambulance: "रुग्णवाहिका", elder: "ज्येष्ठ नागरिक हेल्पलाइन",
-        tabPlaces: "ठिकाणे आणि रॅम्प", tabPlacesSub: "जाण्यापूर्वी तपासा",
-        tabBlind: "दृष्टीहीन मार्गदर्शक", tabBlindSub: "आवाज मार्ग सहाय्यक",
-        tabMedical: "रिपोर्ट रीडर", tabMedicalSub: "सोपी आरोग्य माहिती",
-        searchPlaceholder: "रुग्णालय, बँक, बस स्थानक शोधा...", speak: "बोला", listen: "ऐका",
-        blindTitle: "रस्त्यावर तुमचे डोळे", blindDesc: "कॅमेरा समोर धरा आणि समोरचे अडथळे किंवा फलक ऐकण्यासाठी मोठे बटण दाबा.",
-        startCam: "कॅमेरा गाइड सुरू करा", scanBtn: "माझ्या समोर काय आहे?",
-        uploadLabel: "रिपोर्ट अपलोड करा किंवा फोटो घ्या", uploadSub: "आम्ही तुमचा रिपोर्ट सोप्या भाषेत समजावून सांगू जो तुम्ही ऐकू शकता.",
-        summaryTag: "तुमचा आरोग्य सारांश", summaryTitle: "सोपे स्पष्टीकरण", listenAgain: "पुन्हा ऐका",
-        questionsTitle: "तुम्ही डॉक्टरांना विचारू शकता असे प्रश्न",
-        disclaimer: "टीप: सहायक हे फक्त रिपोर्ट सोप्या भाषेत समजण्यासाठी आहे. हा डॉक्टरांच्या सल्ल्याला पर्याय नाही."
-      },
-      Gujarati: {
-        tagline: "કાળજી અને સુગમતા માટે તમારો સાથી",
-        badge: "દર્દીઓ, ડૉક્ટરો અને પરિવારો માટે સંવેદનશીલતાથી બનાવેલું",
-        heroTitle: "તમને સમજવાનો, મુક્તપણે હરવાફરવાનો અને સાંભળવામાં આવવાનો અધિકાર છે.",
-        heroDesc: "ઘરની બહાર નીકળતા પહેલા રેમ્પ તપાસવો હોય, સુરક્ષિત ચાલવું હોય કે મેડિકલ રિપોર્ટ સમજવો હોય—સહાયક હંમેશા તમારી સાથે છે.",
-        sos: "કટોકટી SOS", ambulance: "એમ્બ્યુલન્સ", elder: "વડીલ હેલ્પલાઇન",
-        tabPlaces: "સ્થળો અને રેમ્પ", tabPlacesSub: "જતા પહેલા તપાસો",
-        tabBlind: "અંધજન ગાઈડ", tabBlindSub: "અવાજ રસ્તા સહાયક",
-        tabMedical: "રિપોર્ટ રીડર", tabMedicalSub: "સરળ આરોગ્ય માહિતી",
-        searchPlaceholder: "હોસ્પિટલ, બેંક, બસ સ્ટેન્ડ શોધો...", speak: "બોલો", listen: "સાંભળો",
-        blindTitle: "રસ્તા પર તમારી આંખો", blindDesc: "કેમેરા આગળ રાખો અને આગળના અવરોધો કે બોર્ડ સાંભળવા મોટું બટન દબાવો.",
-        startCam: "કેમેરા ગાઈડ ચાલુ કરો", scanBtn: "મારી સામે શું છે?",
-        uploadLabel: "રિપોર્ટ અપલોડ કરો અથવા ફોટો લો", uploadSub: "અમે તમારો રિપોર્ટ સરળ ભાષામાં સમજાવીશું જે તમે સાંભળી શકો છો.",
-        summaryTag: "તમારો આરોગ્ય સારાંશ", summaryTitle: "સરળ સમજૂતી", listenAgain: "ફરીથી સાંભળો",
-        questionsTitle: "તમે ડૉક્ટરને પૂછી શકો તેવા પ્રશ્નો",
-        disclaimer: "નોંધ: સહાયક રિપોર્ટને સરળ શબ્દોમાં સમજાવવા માટે છે. તે ડૉક્ટરની સલાહનો વિકલ્પ નથી."
-      },
-      Punjabi: {
-        tagline: "ਦੇਖਭਾਲ ਅਤੇ ਆਸਾਨੀ ਲਈ ਤੁਹਾਡਾ ਸਾਥੀ",
-        badge: "ਮਰੀਜ਼ਾਂ, ਡਾਕਟਰਾਂ ਅਤੇ ਪਰਿਵਾਰਾਂ ਲਈ ਹਮਦਰਦੀ ਨਾਲ ਬਣਾਇਆ ਗਿਆ",
-        heroTitle: "ਤੁਹਾਨੂੰ ਸਮਝਣ, ਆਜ਼ਾਦੀ ਨਾਲ ਚੱਲਣ ਅਤੇ ਸੁਣੇ ਜਾਣ ਦਾ ਪੂਰਾ ਹੱਕ ਹੈ।",
-        heroDesc: "ਭਾਵੇਂ ਘਰੋਂ ਨਿਕਲਣ ਤੋਂ ਪਹਿਲਾਂ ਰੈਂਪ ਵੇਖਣਾ ਹੋਵੇ, ਬਾਹਰ ਸੁਰੱਖਿਅਤ ਚੱਲਣਾ ਹੋਵੇ ਜਾਂ ਮੈਡੀਕਲ ਰਿਪੋਰਟ ਸਮਝਣੀ ਹੋਵੇ—ਸਹਾਇਕ ਹਮੇਸ਼ਾ ਤੁਹਾਡੇ ਨਾਲ ਹੈ।",
-        sos: "ਐਮਰਜੈਂਸੀ SOS", ambulance: "ਐਂਬੂਲੈਂਸ", elder: "ਬਜ਼ੁਰਗ ਹੈਲਪਲਾਈਨ",
-        tabPlaces: "ਥਾਵਾਂ ਅਤੇ ਰੈਂਪ", tabPlacesSub: "ਜਾਣ ਤੋਂ ਪਹਿਲਾਂ ਜਾਂਚੋ",
-        tabBlind: "ਨੇਤਰਹੀਣ ਗਾਈਡ", tabBlindSub: "ਆਵਾਜ਼ ਸੜਕ ਸਹਾਇਕ",
-        tabMedical: "ਰਿਪੋਰਟ ਰੀਡਰ", tabMedicalSub: "ਸਰਲ ਸਿਹਤ ਜਾਣਕਾਰੀ",
-        searchPlaceholder: "ਹਸਪਤਾਲ, ਬੈਂਕ, ਬੱਸ ਸਟੈਂਡ ਖੋਜੋ...", speak: "ਬੋਲੋ", listen: "ਸੁਣੋ",
-        blindTitle: "ਸੜਕ 'ਤੇ ਤੁਹਾਡੀਆਂ ਅੱਖਾਂ", blindDesc: "ਕੈਮਰਾ ਅੱਗੇ ਰੱਖੋ ਅਤੇ ਰੁਕਾਵਟਾਂ ਜਾਂ ਬੋਰਡ ਸੁਣਨ ਲਈ ਵੱਡਾ ਬਟਨ ਦਬਾਓ।",
-        startCam: "ਕੈਮਰਾ ਗਾਈਡ ਚਾਲੂ ਕਰੋ", scanBtn: "ਮੇਰੇ ਸਾਹਮਣੇ ਕੀ ਹੈ?",
-        uploadLabel: "ਰਿਪੋਰਟ ਅਪਲੋਡ ਕਰੋ ਜਾਂ ਫੋਟੋ ਲਓ", uploadSub: "ਅਸੀਂ ਤੁਹਾਡੀ ਰਿਪੋਰਟ ਨੂੰ ਸਰਲ ਭਾਸ਼ਾ ਵਿੱਚ ਸਮਝਾਵਾਂਗੇ।",
-        summaryTag: "ਤੁਹਾਡਾ ਸਿਹਤ ਸਾਰ", summaryTitle: "ਸਰਲ ਵਿਆਖਿਆ", listenAgain: "ਫਿਰ ਤੋਂ ਸੁਣੋ",
-        questionsTitle: "ਤੁਸੀਂ ਡਾਕਟਰ ਨੂੰ ਇਹ ਸਵਾਲ ਪੁੱਛ ਸਕਦੇ ਹੋ",
-        disclaimer: "ਨੋਟ: ਸਹਾਇਕ ਰਿਪੋਰਟ ਨੂੰ ਸਰਲ ਸ਼ਬਦਾਂ ਵਿੱਚ ਸਮਝਾਉਣ ਲਈ ਹੈ। ਇਹ ਡਾਕਟਰ ਦੀ ਸਲਾਹ ਦਾ ਬਦਲ ਨਹੀਂ ਹੈ।"
-      },
-      Bengali: {
-        tagline: "যত্ন ও স্বাচ্ছন্দ্যের জন্য আপনার সঙ্গী",
-        badge: "রোগী, ডাক্তার ও পরিবারের জন্য সহমর্মিতায় তৈরি",
-        heroTitle: "আপনার বোঝার, স্বাধীনভাবে চলার এবং গুরুত্ব পাওয়ার অধিকার আছে।",
-        heroDesc: "বাড়ি থেকে বেরোনোর আগে র‍্যাম্প দেখা হোক, বাইরে নিরাপদে চলা হোক বা মেডিকেল রিপোর্ট বোঝা হোক—সহায়ক সবসময় আপনার পাশে আছে।",
-        sos: "জরুরি SOS", ambulance: "অ্যাম্বুলেন্স", elder: "বয়স্ক হেল্পলাইন",
-        tabPlaces: "স্থান ও র‍্যাম্প", tabPlacesSub: "যাওয়ার আগে দেখুন",
-        tabBlind: "দৃষ্টিহীন গাইড", tabBlindSub: "ভয়েস পথ সহায়ক",
-        tabMedical: "রিপোর্ট রিডার", tabMedicalSub: "সহজ স্বাস্থ্য তথ্য",
-        searchPlaceholder: "হাসপাতাল, ব্যাংক, বাস স্ট্যান্ড খুঁজুন...", speak: "বলুন", listen: "শুনুন",
-        blindTitle: "পথে আপনার চোখ", blindDesc: "ক্যামেরা সামনে ধরুন এবং সামনের বাধা বা সাইন শুনতে বড় বোতামে চাপুন।",
-        startCam: "ক্যামেরা গাইড চালু করুন", scanBtn: "আমার সামনে কী আছে?",
-        uploadLabel: "রিপোর্ট আপলোড করুন বা ছবি তুলুন", uploadSub: "আমরা সহজ ভাষায় আপনার রিপোর্টটি বুঝিয়ে দেব।",
-        summaryTag: "আপনার স্বাস্থ্য সারসংক্ষেপ", summaryTitle: "সহজ ব্যাখ্যা", listenAgain: "আবার শুনুন",
-        questionsTitle: "ডাক্তারকে আপনি যে প্রশ্নগুলো করতে পারেন",
-        disclaimer: "দ্রষ্টব্য: সহায়ক রিপোর্ট সহজ ভাষায় বোঝানোর জন্য। এটি ডাক্তারের পরামর্শের বিকল্প নয়।"
-      },
-      Tamil: {
-        tagline: "பராமரிப்பு மற்றும் எளிமைக்கான உங்கள் துணை",
-        badge: "நோயாளிகள், மருத்துவர்கள் மற்றும் குடும்பங்களுக்காக உருவாக்கப்பட்டது",
-        heroTitle: "புரிந்துகொள்ளவும், சுதந்திரமாக நடக்கவும், கவனிக்கப்படவும் உங்களுக்கு உரிமை உண்டு.",
-        heroDesc: "வெளியில் செல்வதற்கு முன் ராம்ப் சரிபார்த்தாலும், பாதுகாப்பாக நடந்தாலும், மருத்துவ அறிக்கையைப் புரிந்துகொண்டாலும்—சஹாயக் உங்களுடன் உள்ளது.",
-        sos: "அவசர SOS", ambulance: "ஆம்புலன்ஸ்", elder: "முதியோர் உதவி",
-        tabPlaces: "இடங்கள் & ராம்ப்", tabPlacesSub: "செல்லும் முன் பார்க்க",
-        tabBlind: "பார்வை வழிகாட்டி", tabBlindSub: "குரல் வழித்துணை",
-        tabMedical: "அறிக்கை வாசிப்பான்", tabMedicalSub: "எளிய மருத்துவ தகவல்",
-        searchPlaceholder: "மருத்துவமனை, வங்கி, பேருந்து நிலையம்...", speak: "பேசு", listen: "கேள்",
-        blindTitle: "சாலையில் உங்கள் கண்கள்", blindDesc: "கேமராவை முன்னால் காட்டி தடைகளையும் பலகைகளையும் கேட்க பெரிய பொத்தானை அழுத்தவும்.",
-        startCam: "கேமரா வழிகாட்டியை இயக்கு", scanBtn: "என் முன்னால் என்ன இருக்கிறது?",
-        uploadLabel: "அறிக்கையைப் பதிவேற்றவும் அல்லது புகைப்படம் எடுக்கவும்", uploadSub: "உங்கள் அறிக்கையை எளிய மொழியில் விளக்குவோம்.",
-        summaryTag: "உங்கள் நலச் சுருக்கம்", summaryTitle: "எளிய விளக்கம்", listenAgain: "மீண்டும் கேள்",
-        questionsTitle: "மருத்துவரிடம் கேட்கக்கூடிய கேள்விகள்",
-        disclaimer: "குறிப்பு: சஹாயக் அறிக்கையை எளிமையாகப் புரிந்துகொள்ள உதவுகிறது. இது மருத்துவரின் ஆலோசனைக்கு மாற்றாகாது."
-      },
-      Telugu: {
-        tagline: "సంరక్షణ మరియు సులభత కోసం మీ సహాయకుడు",
-        badge: "రోగులు, వైద్యులు మరియు కుటుంబాల కోసం ప్రేమతో రూపొందించబడింది",
-        heroTitle: "అర్థం చేసుకోవడం, స్వేచ్ఛగా కదలడం, వినిపించడం మీ హక్కు.",
-        heroDesc: "ఇంటి నుండి బయలుదేరే ముందు ర్యాంప్ చూసినా, సురక్షితంగా నడిచినా, మెడికల్ రిపోర్ట్ అర్థం చేసుకున్నా—సహాయక్ మీ పక్కనే ఉంటుంది.",
-        sos: "అత్యవసర SOS", ambulance: "అంబులెన్స్", elder: "పెద్దల హెల్ప్‌లైన్",
-        tabPlaces: "స్థలాలు & ర్యాంపులు", tabPlacesSub: "వెళ్లే ముందు చూడండి",
-        tabBlind: "దృష్టి గైడ్", tabBlindSub: "వాయిస్ మార్గదర్శి",
-        tabMedical: "రిపోర్ట్ రీడర్", tabMedicalSub: "సులభ ఆరోగ్య సమాచారం",
-        searchPlaceholder: "ఆసుపత్రి, బ్యాంక్, బస్ స్టాండ్ వెతకండి...", speak: "మాట్లాడు", listen: "వినండి",
-        blindTitle: "రోడ్డుపై మీ కళ్లు", blindDesc: "కెమెరాను ముందుకు చూపి అడ్డంకులు లేదా బోర్డులు వినడానికి పెద్ద బటన్ నొక్కండి.",
-        startCam: "కెమెరా గైడ్ ప్రారంభించు", scanBtn: "నా ముందు ఏముంది?",
-        uploadLabel: "రిపోర్ట్ అప్‌లోడ్ చేయండి లేదా ఫోటో తీయండి", uploadSub: "మీ రిపోర్టును సులభమైన భాషలో వివరిస్తాము.",
-        summaryTag: "మీ ఆరోగ్య సారాంశం", summaryTitle: "సులభ వివరణ", listenAgain: "మళ్ళీ వినండి",
-        questionsTitle: "మీరు డాక్టర్‌ను అడగగలిగే ప్రశ్నలు",
-        disclaimer: "గమనిక: సహాయక్ రిపోర్టును సులభంగా అర్థం చేసుకోవడానికి మాత్రమే. ఇది వైద్య సలహాకు ప్రత్యామ్నాయం కాదు."
-      },
-      Kannada: {
-        tagline: "ಕಾಳಜಿ ಮತ್ತು ಸುಲಭತೆಗಾಗಿ ನಿಮ್ಮ ಸಂಗಾತಿ",
-        badge: "ರೋಗಿಗಳು, ವೈದ್ಯರು ಮತ್ತು ಕುಟುಂಬಗಳಿಗಾಗಿ ಪ್ರೀತಿಯಿಂದ ನಿರ್ಮಿಸಲಾಗಿದೆ",
-        heroTitle: "ಅರ್ಥಮಾಡಿಕೊಳ್ಳುವುದು, ಸ್ವತಂತ್ರವಾಗಿ ಚಲಿಸುವುದು ಮತ್ತು ಆಲಿಸಲ್ಪಡುವುದು ನಿಮ್ಮ ಹಕ್ಕು.",
-        heroDesc: "ಹೊರಡುವ ಮೊದಲು ರ‍್ಯಾಂಪ್ ಪರಿಶೀಲಿಸಿದರೂ, ಸುರಕ್ಷಿತವಾಗಿ ನಡೆದರೂ ಅಥವಾ ವೈದ್ಯಕೀಯ ವರದಿ ಓದಿದರೂ—ಸಹಾಯಕ್ ನಿಮ್ಮೊಂದಿಗಿದೆ.",
-        sos: "ತುರ್ತು SOS", ambulance: "ಆಂಬುಲೆನ್ಸ್", elder: "ಹಿರಿಯರ ಸಹಾಯವಾಣಿ",
-        tabPlaces: "ಸ್ಥಳಗಳು & ರ‍್ಯಾಂಪ್", tabPlacesSub: "ಹೋಗುವ ಮುನ್ನ ನೋಡಿ",
-        tabBlind: "ದೃಷ್ಟಿ ಮಾರ್ಗದರ್ಶಿ", tabBlindSub: "ಧ್ವನಿ ಮಾರ್ಗ ಸಹಾಯಕ",
-        tabMedical: "ವರದಿ ಓದುಗ", tabMedicalSub: "ಸರಳ ಆರೋಗ್ಯ ಮಾಹಿತಿ",
-        searchPlaceholder: "ಆಸ್ಪತ್ರೆ, ಬ್ಯಾಂಕ್, ಬಸ್ ನಿಲ್ದಾಣ ಹುಡುಕಿ...", speak: "ಮಾತನಾಡಿ", listen: "ಕೇಳಿ",
-        blindTitle: "ರಸ್ತೆಯಲ್ಲಿ ನಿಮ್ಮ ಕಣ್ಣುಗಳು", blindDesc: "ಕ್ಯಾಮೆರಾ ಮುಂದೆ ಹಿಡಿದು ಅಡೆತಡೆಗಳನ್ನು ಕೇಳಲು ದೊಡ್ಡ ಬಟನ್ ಒತ್ತಿರಿ.",
-        startCam: "ಕ್ಯಾಮೆರಾ ಗೈಡ್ ಆನ್ ಮಾಡಿ", scanBtn: "ನನ್ನ ಮುಂದೆ ಏನಿದೆ?",
-        uploadLabel: "ವರದಿ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಅಥವಾ ಫೋಟೋ ತೆಗೆಯಿರಿ", uploadSub: "ನಿಮ್ಮ ವರದಿಯನ್ನು ಸರಳ ಭಾಷೆಯಲ್ಲಿ ವಿವರಿಸುತ್ತೇವೆ.",
-        summaryTag: "ನಿಮ್ಮ ಆರೋಗ್ಯ ಸಾರಾಂಶ", summaryTitle: "ಸರಳ ವಿವರಣೆ", listenAgain: "ಮತ್ತೆ ಕೇಳಿ",
-        questionsTitle: "ವೈದ್ಯರನ್ನು ನೀವು ಕೇಳಬಹುದಾದ ಪ್ರಶ್ನೆಗಳು",
-        disclaimer: "ಗಮನಿಸಿ: ಸಹಾಯಕ್ ವರದಿಯನ್ನು ಸರಳವಾಗಿ ಅರ್ಥೈಸಲು ಮಾತ್ರ. ಇದು ವೈದ್ಯಕೀಯ ಸಲಹೆಗೆ ಪರ್ಯಾಯವಲ್ಲ."
-      },
-      Malayalam: {
-        tagline: "പരിചരണത്തിനും സൗകര്യത്തിനുമുള്ള നിങ്ങളുടെ കൂട്ടാളി",
-        badge: "രോഗികൾക്കും ഡോക്ടർമാർക്കും കുടുംബങ്ങൾക്കുമായി നിർമ്മിച്ചത്",
-        heroTitle: "മനസ്സിലാക്കാനും സ്വതന്ത്രമായി സഞ്ചരിക്കാനും ശ്രദ്ധിക്കപ്പെടാനും നിങ്ങൾക്ക് അവകാശമുണ്ട്.",
-        heroDesc: "പുറത്തുപോകും മുൻപ് റാംപ് പരിശോധിക്കാനോ സുരക്ഷിതമായി നടക്കാനോ മെഡിക്കൽ റിപ്പോർട്ട് മനസ്സിലാക്കാനോ—സഹായക് ഒപ്പമുണ്ട്.",
-        sos: "അടിയന്തിര SOS", ambulance: "ആംബുലൻസ്", elder: "മുതിർന്നവർക്കുള്ള സഹായം",
-        tabPlaces: "സ്ഥലങ്ങളും റാംപും", tabPlacesSub: "പോകും മുൻപ് നോക്കുക",
-        tabBlind: "കാഴ്ച സഹായി", tabBlindSub: "ശബ്ദ വഴികാട്ടി",
-        tabMedical: "റിപ്പോർട്ട് റീഡർ", tabMedicalSub: "ലളിതമായ ആരോഗ്യ വിവരം",
-        searchPlaceholder: "ആശുപത്രി, ബാങ്ക്, ബസ് സ്റ്റാൻഡ്...", speak: "സംസാരിക്കുക", listen: "കേൾക്കുക",
-        blindTitle: "വഴിയിൽ നിങ്ങളുടെ കണ്ണുകൾ", blindDesc: "ക്യാമറ മുന്നിൽ പിടിച്ച് തടസ്സങ്ങളും ബോർഡുകളും കേൾക്കാൻ വലിയ ബട്ടൺ അമർത്തുക.",
-        startCam: "ക്യാമറ ഗൈഡ് തുടങ്ങുക", scanBtn: "എന്റെ മുന്നിൽ എന്താണ്?",
-        uploadLabel: "റിപ്പോർട്ട് അപ്‌ലോഡ് ചെയ്യുക അല്ലെങ്കിൽ ഫോട്ടോ എടുക്കുക", uploadSub: "നിങ്ങളുടെ റിപ്പോർട്ട് ലളിതമായ ഭാഷയിൽ ഞങ്ങൾ വിശദീകരിക്കും.",
-        summaryTag: "നിങ്ങളുടെ ആരോഗ്യ സംഗ്രഹം", summaryTitle: "ലളിതമായ വിശദീകരണം", listenAgain: "വീണ്ടും കേൾക്കുക",
-        questionsTitle: "ഡോക്ടറോട് ചോദിക്കാവുന്ന ചോദ്യങ്ങൾ",
-        disclaimer: "ശ്രദ്ധിക്കുക: സഹായക് റിപ്പോർട്ടുകൾ ലളിതമായി മനസ്സിലാക്കാൻ മാത്രമാണ്. ഇത് വൈദ്യോപദേശത്തിന് പകരമല്ല."
-      },
-      Odia: {
-        tagline: "ଯତ୍ନ ଏବଂ ସୁବିଧା ପାଇଁ ଆପଣଙ୍କ ସାଥୀ",
-        badge: "ରୋଗୀ, ଡାକ୍ତର ଏବଂ ପରିବାର ପାଇଁ ସହାନୁଭୂତିରେ ନିର୍ମିତ",
-        heroTitle: "ବୁଝିବା, ମୁକ୍ତ ଭାବରେ ଚାଲିବା ଏବଂ ଶୁଣାଯିବା ଆପଣଙ୍କ ଅଧିକାର।",
-        heroDesc: "ବାହାରକୁ ଯିବା ପୂର୍ବରୁ ରାମ୍ପ ଦେଖିବା ହେଉ, ସୁରକ୍ଷିତ ଚାଲିବା ହେଉ କିମ୍ବା ମେଡିକାଲ୍ ରିପୋର୍ଟ ବୁଝିବା ହେଉ—ସହାୟକ ଆପଣଙ୍କ ସହିତ ଅଛି।",
-        sos: "ଜରୁରୀ SOS", ambulance: "ଆମ୍ବୁଲାନ୍ସ", elder: "ବରିଷ୍ଠ ହେଲ୍ପଲାଇନ",
-        tabPlaces: "ସ୍ଥାନ ଓ ରାମ୍ପ", tabPlacesSub: "ଯିବା ପୂର୍ବରୁ ଦେଖନ୍ତୁ",
-        tabBlind: "ଦୃଷ୍ଟି ଗାଇଡ୍", tabBlindSub: "ଭଏସ୍ ପଥ ସହାୟକ",
-        tabMedical: "ରିପୋର୍ଟ ରିଡର୍", tabMedicalSub: "ସରଳ ସ୍ୱାସ୍ଥ୍ୟ ସୂଚନା",
-        searchPlaceholder: "ଡାକ୍ତରଖାନା, ବ୍ୟାଙ୍କ, ବସ୍ ଷ୍ଟାଣ୍ଡ ଖୋଜନ୍ତୁ...", speak: "କୁହନ୍ତୁ", listen: "ଶୁଣନ୍ତୁ",
-        blindTitle: "ରାସ୍ତାରେ ଆପଣଙ୍କ ଆଖି", blindDesc: "କ୍ୟାମେରା ଆଗକୁ ଧରି ବାଧା ବା ବୋର୍ଡ ଶୁଣିବାକୁ ବଡ଼ ବଟନ୍ ଦବାନ୍ତୁ।",
-        startCam: "କ୍ୟାମେରା ଗାଇଡ୍ ଚାଲୁ କରନ୍ତୁ", scanBtn: "ମୋ ଆଗରେ କଣ ଅଛି?",
-        uploadLabel: "ରିପୋର୍ଟ ଅପଲୋଡ୍ କରନ୍ତୁ କିମ୍ବା ଫଟୋ ନିଅନ୍ତୁ", uploadSub: "ଆମେ ଆପଣଙ୍କ ରିପୋର୍ଟକୁ ସରଳ ଭାଷାରେ ବୁଝାଇବୁ।",
-        summaryTag: "ଆପଣଙ୍କ ସ୍ୱାସ୍ଥ୍ୟ ସାରାଂଶ", summaryTitle: "ସରଳ ବ୍ୟାଖ୍ୟା", listenAgain: "ପୁଣି ଶୁଣନ୍ତୁ",
-        questionsTitle: "ଡାକ୍ତରଙ୍କୁ ଆପଣ ପଚାରିପାରୁଥିବା ପ୍ରଶ୍ନ",
-        disclaimer: "ଟିପ୍ପଣୀ: ସହାୟକ ରିପୋର୍ଟକୁ ସରଳ ଭାଷାରେ ବୁଝାଇବା ପାଇଁ। ଏହା ଡାକ୍ତରୀ ପରାମର୍ଶର ବିକଳ୍ପ ନୁହେଁ।"
-      },
-      Assamese: {
-        tagline: "যত্ন আৰু সুবিধাৰ বাবে আপোনাৰ সংগী",
-        badge: "ৰোগী, চিকিৎসক আৰু পৰিয়ালৰ বাবে সহমৰ্মিতাৰে নিৰ্মিত",
-        heroTitle: "বুজিবলৈ, মুক্তভাৱে ঘূৰিবলৈ আৰু শুনা পাবলৈ আপোনাৰ অধিকাৰ আছে।",
-        heroDesc: "ওলাই যোৱাৰ আগতে ৰেম্প চোৱা হওক, নিৰাপদে খোজকঢ়া হওক বা মেডিকেল ৰিপ'ৰ্ট বুজা হওক—সহায়ক আপোনাৰ লগত আছে।",
-        sos: "জৰুৰী SOS", ambulance: "এম্বুলেন্স", elder: "জ্যেষ্ঠ হেল্পলাইন",
-        tabPlaces: "স্থান আৰু ৰেম্প", tabPlacesSub: "যোৱাৰ আগতে চাওক",
-        tabBlind: "দৃষ্টি গাইড", tabBlindSub: "ভইচ পথ সহায়ক",
-        tabMedical: "ৰিপ'ৰ্ট ৰিডাৰ", tabMedicalSub: "সহজ স্বাস্থ্য তথ্য",
-        searchPlaceholder: "চিকিৎসালয়, বেংক, বাছ আস্থান বিচাৰক...", speak: "কওক", listen: "শুনক",
-        blindTitle: "পথত আপোনাৰ চকু", blindDesc: "কেমেৰা আগত ধৰি বাধা বা বোৰ্ড শুনিবলৈ ডাঙৰ বুটামটো টিপক।",
-        startCam: "কেমেৰা গাইড আৰম্ভ কৰক", scanBtn: "মোৰ আগত কি আছে?",
-        uploadLabel: "ৰিপ'ৰ্ট আপলোড কৰক বা ফটো তোলক", uploadSub: "আমি আপোনাৰ ৰিপ'ৰ্ট সহজ ভাষাত বুজাই দিম।",
-        summaryTag: "আপোনাৰ স্বাস্থ্য সাৰাংশ", summaryTitle: "সহজ ব্যাখ্যা", listenAgain: "আকৌ শুনক",
-        questionsTitle: "চিকিৎসকক আপুনি সোধিব পৰা প্ৰশ্ন",
-        disclaimer: "টোকা: সহায়ক ৰিপ'ৰ্ট সহজকৈ বুজিবলৈহে। ই চিকিৎসকৰ পৰামৰ্শৰ বিকল্প নহয়।"
-      },
-      Urdu: {
-        tagline: "دیکھ بھال اور آسانی کے لیے آپ کا ساتھی",
-        badge: "مریضوں، ڈاکٹروں اور خاندانوں کے لیے ہمدردی سے تیار کیا گیا",
-        heroTitle: "آپ کو سمجھنے، آزادانہ چلنے اور سنے جانے کا پورا حق ہے۔",
-        heroDesc: "چاہے باہر جانے سے پہلے ریمپ دیکھنا ہو، محفوظ چلنا ہو یا میڈیکل رپورٹ سمجھنی ہو—سہایک ہمیشہ آپ کے ساتھ ہے۔",
-        sos: "ہنگامی SOS", ambulance: "ایمبولینس", elder: "بزرگ ہیلپ لائن",
-        tabPlaces: "مقامات اور ریمپ", tabPlacesSub: "جانے سے پہلے دیکھیں",
-        tabBlind: "بصری رہنما", tabBlindSub: "آواز روڈ اسسٹنٹ",
-        tabMedical: "رپورٹ ریڈر", tabMedicalSub: "آسان صحت معلومات",
-        searchPlaceholder: "ہسپتال، بینک، بس اسٹینڈ تلاش کریں...", speak: "بولیں", listen: "سنیں",
-        blindTitle: "سڑک پر آپ کی آنکھیں", blindDesc: "کیمرہ آگے رکھیں اور سامنے کی رکاوٹیں سننے کے لیے بڑا بٹن دبائیں۔",
-        startCam: "کیمرہ گائیڈ شروع کریں", scanBtn: "میرے سامنے کیا ہے؟",
-        uploadLabel: "رپورٹ اپلوڈ کریں یا تصویر لیں", uploadSub: "ہم آپ کی رپورٹ آسان زبان میں سمجھائیں گے۔",
-        summaryTag: "آپ کی صحت کا خلاصہ", summaryTitle: "آسان وضاحت", listenAgain: "دوبارہ سنیں",
-        questionsTitle: "ڈاکٹر سے پوچھے جانے والے سوالات",
-        disclaimer: "نوٹ: سہایک صرف رپورٹ کو آسان زبان میں سمجھانے کے لیے ہے۔ یہ ڈاکٹر کے مشورے کا متبادل نہیں ہے۔"
       }
     };
 
@@ -771,11 +571,6 @@
         cameraStarted: "कैमरा शुरू हो गया है। सामने क्या है यह सुनने के लिए बड़ा बटन दबाएं।",
         showingResults: (q) => `${q} के लिए परिणाम दिखाए जा रहे हैं`,
         building: (d) => `${d.name}। व्हीलचेयर रैंप ${d.ramp === "true" ? "उपलब्ध है" : "उपलब्ध नहीं है"}। लिफ्ट ${d.lift === "true" ? "उपलब्ध है" : "उपलब्ध नहीं है"}। दिव्यांग शौचालय ${d.washroom === "true" ? "उपलब्ध है" : "उपलब्ध नहीं है"}।`
-      },
-      Marathi: {
-        cameraStarted: "कॅमेरा सुरू झाला आहे. समोर काय आहे हे ऐकण्यासाठी मोठे बटण दाबा.",
-        showingResults: (q) => `${q} साठी निकाल दाखवत आहोत`,
-        building: (d) => `${d.name}. व्हीलचेअर रॅम्प ${d.ramp === "true" ? "उपलब्ध आहे" : "उपलब्ध नाही"}. लिफ्ट ${d.lift === "true" ? "उपलब्ध आहे" : "उपलब्ध नाही"}. दिव्यांग स्वच्छतागृह ${d.washroom === "true" ? "उपलब्ध आहे" : "उपलब्ध नाही"}.`
       }
     };
 
@@ -793,6 +588,75 @@
     let lastRouteFetchPos = null;
     let lastSpokenStep = "";
     let activeVoiceRec = null;
+
+    // Google Maps + Government Survey Search Card
+    async function searchLivePlace() {
+      const q = document.getElementById("searchInput").value.trim();
+      const box = document.getElementById("livePlaceResult");
+      if (!q || !box) return;
+
+      box.classList.remove("hidden");
+      box.innerHTML = `<div class="p-4 rounded-2xl bg-slate-900 text-slate-300 text-sm">Searching Google Maps & verified surveys for "${q}"...</div>`;
+
+      try {
+        const res = await fetch("/api/places/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: q })
+        });
+        const data = await res.json();
+        const items = data.results || [];
+
+        if (!items.length) {
+          box.innerHTML = `<div class="p-4 rounded-2xl bg-slate-900 text-slate-300 text-sm">No verified survey or Google Maps match found for "${q}".</div>`;
+          return;
+        }
+
+        const badge = (val) => val === "Available"
+          ? `<span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-950 text-emerald-400 border border-emerald-800">Available</span>`
+          : `<span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-950 text-amber-400 border border-amber-800">Needs verification</span>`;
+
+        box.innerHTML = items.map(p => `
+          <div class="bg-[#0a0a0a] text-white border border-slate-800 rounded-2xl p-5 space-y-4 shadow-lg">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 class="text-lg font-extrabold">${p.name}</h3>
+                <p class="text-xs text-slate-400 mt-0.5">${p.subtitle || ""}</p>
+              </div>
+              <span class="shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-emerald-950 text-emerald-400 border border-emerald-800">${p.status}</span>
+            </div>
+
+            <div class="space-y-3 pt-1">
+              <div class="flex items-center justify-between text-sm font-bold">
+                <span>Wheelchair</span>
+                ${badge(p.wheelchair)}
+              </div>
+              <div class="flex items-center justify-between text-sm font-bold">
+                <span>Ramp</span>
+                ${badge(p.ramp)}
+              </div>
+              <div class="flex items-center justify-between text-sm font-bold">
+                <span>Accessible washroom</span>
+                ${badge(p.washroom)}
+              </div>
+            </div>
+
+            <div class="border-t border-slate-800 pt-3 space-y-1.5 text-xs">
+              <div class="flex justify-between">
+                <span class="text-slate-400">Last verified</span>
+                <span class="font-bold text-slate-200">${p.last_verified}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-400">Verified by</span>
+                <span class="font-bold text-slate-200">${p.verified_by}</span>
+              </div>
+            </div>
+          </div>
+        `).join("");
+      } catch (err) {
+        box.innerHTML = `<div class="p-4 rounded-2xl bg-rose-950 text-rose-200 text-sm">Error fetching place data.</div>`;
+      }
+    }
 
     function initNavMap() {
       const mapEl = document.getElementById("live-map");
@@ -1215,6 +1079,7 @@
         const text = e.results[0][0].transcript;
         document.getElementById("searchInput").value = text;
         filterBuildings();
+        searchLivePlace();
         speakText(getVoicePack().showingResults(text));
       };
       rec.start();
@@ -1230,13 +1095,13 @@
         if (navigator.vibrate) navigator.vibrate(120);
         if (cmd.includes("report") || cmd.includes("रिपोर्ट") || cmd.includes("medical")) {
           switchTab("medical");
-          speakText(getLang().name === "Hindi" ? "रिपोर्ट रीडर खुल गया है।" : getLang().name === "Marathi" ? "रिपोर्ट रीडर उघडला आहे." : "Report Reader opened.");
+          speakText(getLang().name === "Hindi" ? "रिपोर्ट रीडर खुल गया है।" : "Report Reader opened.");
         } else if (cmd.includes("guide") || cmd.includes("camera") || cmd.includes("गाइड") || cmd.includes("blind")) {
           switchTab("blind");
           startCamera(false);
-        } else if (cmd.includes("place") || cmd.includes("ramp") || cmd.includes("जगह") || cmd.includes("स्थान") || cmd.includes("ठिकाण")) {
+        } else if (cmd.includes("place") || cmd.includes("ramp") || cmd.includes("जगह") || cmd.includes("स्थान")) {
           switchTab("buildings");
-          speakText(getLang().name === "Hindi" ? "स्थान और रैंप खुल गया है।" : getLang().name === "Marathi" ? "ठिकाणे आणि रॅम्प उघडले आहे." : "Places and Ramps opened.");
+          speakText(getLang().name === "Hindi" ? "स्थान और रैंप खुल गया है।" : "Places and Ramps opened.");
         } else {
           speakText(getLang().name === "Hindi" ? "कृपया बोलें: रिपोर्ट, गाइड, या स्थान।" : "Please say: Report, Guide, or Places.");
         }
@@ -1432,7 +1297,6 @@
         qList.innerHTML += `<li>${q}</li>`;
       });
 
-      saveScanToHistory(title || "Report Scan", data.summary || data.spokenScript || "");
       if (data.spokenScript) speakText(data.spokenScript);
       setMedicalMode(currentMedicalMode);
     }
@@ -1477,38 +1341,6 @@
         alert("Error: " + err.message);
         setMedicalMode(currentMedicalMode);
       }
-    }
-
-    function saveScanToHistory(title, summary) {
-      const key = "sahayak_scan_history";
-      const items = JSON.parse(localStorage.getItem(key) || "[]");
-      items.unshift({ title, summary, time: new Date().toLocaleTimeString() });
-      localStorage.setItem(key, JSON.stringify(items.slice(0, 5)));
-      renderScanHistory();
-    }
-
-    function clearScanHistory() {
-      localStorage.removeItem("sahayak_scan_history");
-      renderScanHistory();
-    }
-
-    function renderScanHistory() {
-      const box = document.getElementById("savedHistoryList");
-      if (!box) return;
-      const items = JSON.parse(localStorage.getItem("sahayak_scan_history") || "[]");
-      if (!items.length) {
-        box.innerHTML = `<p class="text-xs text-stone-400">No saved scans yet.</p>`;
-        return;
-      }
-      box.innerHTML = items.map(i => `
-        <div class="soft-bg p-3 bg-stone-50 border border-stone-200 rounded-2xl">
-          <div class="flex justify-between items-center font-bold text-stone-800 text-xs">
-            <span>${i.title}</span>
-            <span class="text-stone-400 font-normal">${i.time}</span>
-          </div>
-          <p class="text-xs text-stone-600 muted-text mt-1 leading-relaxed">${i.summary}</p>
-        </div>
-      `).join("");
     }
 
     // Sahayak Chatbot
@@ -1687,7 +1519,9 @@
 
     applyUILanguage();
     window.addEventListener("load", () => {
-      renderScanHistory();
+      // Always wipe any previously cached report summaries on load
+      localStorage.removeItem("sahayak_scan_history");
+
       const params = new URLSearchParams(window.location.search);
       const mode = params.get("mode");
       if (mode === "guide") {
