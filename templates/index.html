@@ -8,6 +8,9 @@
   <meta name="theme-color" content="#0F766E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <!-- Leaflet CSS & JS for Live In-App Navigation -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
@@ -65,7 +68,6 @@
   <!-- Top Warm Header -->
   <header class="bg-white/90 backdrop-blur-md border-b border-stone-200 sticky top-0 z-30 card-surface shadow-sm">
     <div class="max-w-3xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-      <!-- Clickable Heart Icon + Sahayak -->
       <button onclick="toggleHeartMenu()" title="Open all Sahayak tools" class="flex items-center gap-3 text-left group focus:outline-none">
         <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-700 to-emerald-600 flex items-center justify-center text-white shadow-md shadow-teal-900/15 group-hover:scale-105 group-active:scale-95 transition">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -81,7 +83,6 @@
         </div>
       </button>
 
-      <!-- Accessibility, Language & Login Controls -->
       <div class="flex flex-wrap items-center gap-2">
         <button onclick="adjustFontSize(-1)" title="Decrease text size" class="w-9 h-9 rounded-xl border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 font-bold text-sm soft-bg">A-</button>
         <button onclick="adjustFontSize(1)" title="Increase text size" class="w-9 h-9 rounded-xl border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 font-bold text-base soft-bg">A+</button>
@@ -144,7 +145,7 @@
         <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-lg">👁️</span>
         <div>
           <p class="font-bold text-sm text-stone-900">Blind Guide</p>
-          <p class="text-[11px] text-stone-500">Camera, routes & 5s Auto-Scan</p>
+          <p class="text-[11px] text-stone-500">Camera, live map & 5s Auto-Scan</p>
         </div>
       </button>
 
@@ -352,7 +353,7 @@
       </div>
     </section>
 
-    <!-- TAB 2: BLIND GUIDE -->
+    <!-- TAB 2: BLIND GUIDE (Camera + Live In-App Map) -->
     <section id="sec-blind" class="hidden space-y-4">
       <div class="card-surface bg-white border border-stone-200 rounded-3xl p-4 shadow-sm space-y-4">
         <div class="text-center space-y-1">
@@ -381,14 +382,19 @@
           </button>
         </div>
 
-        <!-- Google Maps Route & Nearby Landmarks -->
+        <!-- LIVE IN-APP NAVIGATION MAP & VOICE ROUTE -->
         <div class="soft-bg bg-teal-50/70 border border-teal-200 rounded-2xl p-4 space-y-3">
-          <p class="text-xs font-extrabold text-teal-900 uppercase tracking-wide">Route & Nearby Landmarks</p>
+          <p class="text-xs font-extrabold text-teal-900 uppercase tracking-wide">Live Map, Voice Route & Nearby Landmarks</p>
           <div class="flex gap-2">
-            <input id="destInput" type="text" placeholder="Where to go? e.g. MG Park" class="flex-1 px-3 py-2 border border-teal-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
-            <button onclick="startVoiceDest()" class="bg-stone-800 hover:bg-stone-900 text-white px-3 py-2 rounded-xl text-xs font-bold">Mic</button>
-            <button onclick="openWalkingRoute()" class="bg-teal-700 hover:bg-teal-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">Go</button>
+            <input id="destInput" type="text" placeholder="Say or type e.g. Gandhi Nagar" onkeydown="if(event.key==='Enter') searchTypedDestination()" class="flex-1 px-3 py-2 border border-teal-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            <button onclick="startVoiceDest()" class="bg-stone-800 hover:bg-stone-900 text-white px-3 py-2 rounded-xl text-xs font-bold shrink-0">Mic</button>
+            <button onclick="searchTypedDestination()" class="bg-teal-700 hover:bg-teal-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">Go</button>
+            <button onclick="stopNavigation()" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-2 rounded-xl text-xs font-bold shrink-0">Stop</button>
           </div>
+
+          <div id="live-map" class="w-full h-64 rounded-2xl border border-teal-200 z-10"></div>
+          <p id="nav-status" class="text-xs font-bold text-teal-950">Ready. Tap Mic and say a destination (e.g., Gandhi Nagar).</p>
+
           <button onclick="announceNearbyLandmarks()" class="w-full py-2.5 bg-white hover:bg-teal-100 border border-teal-300 text-teal-900 font-bold text-xs rounded-xl transition">
             What Landmarks Are Ahead / Nearby?
           </button>
@@ -771,6 +777,187 @@
     let currentMedicalMode = "medical";
     let autoScanTimer = null;
 
+    // Live Navigation Map State
+    let navMap = null;
+    let userMarker = null;
+    let destMarker = null;
+    let routeLine = null;
+    let watchId = null;
+    let activeDest = null; // { lat, lng, name }
+    let lastRouteFetchPos = null;
+    let lastSpokenStep = "";
+
+    function initNavMap() {
+      const mapEl = document.getElementById("live-map");
+      if (!mapEl || navMap || !window.L) return;
+      navMap = L.map("live-map").setView([22.7196, 75.8577], 15);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "© OpenStreetMap"
+      }).addTo(navMap);
+    }
+
+    function setNavStatus(msg) {
+      const el = document.getElementById("nav-status");
+      if (el) el.innerText = msg;
+    }
+
+    function distanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatStepInstruction(step) {
+      const type = (step.maneuver && step.maneuver.type) || "continue";
+      const modifier = step.maneuver && step.maneuver.modifier ? ` ${step.maneuver.modifier}` : "";
+      const street = step.name ? ` onto ${step.name}` : "";
+      const dist = Math.round(step.distance || 0);
+      if (type === "arrive") return "You have arrived at your destination.";
+      if (type === "depart") return `Head${modifier}${street} for ${dist} meters.`;
+      if (type === "turn") return `Turn${modifier}${street} in ${dist} meters.`;
+      return `Continue${modifier}${street} for ${dist} meters.`;
+    }
+
+    async function updateRoute(userLat, userLng) {
+      if (!activeDest || !navMap) return;
+      const url = `https://router.project-osrm.org/route/v1/foot/${userLng},${userLat};${activeDest.lng},${activeDest.lat}?overview=full&geometries=geojson&steps=true`;
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data.routes || !data.routes.length) {
+          setNavStatus("No walking route found.");
+          return;
+        }
+        const route = data.routes[0];
+        const coords = route.geometry.coordinates.map((c) => [c[1], c[0]]);
+        if (routeLine) navMap.removeLayer(routeLine);
+        routeLine = L.polyline(coords, { color: "#0F766E", weight: 5 }).addTo(navMap);
+
+        const totalDist = Math.round(route.distance);
+        const steps = route.legs && route.legs[0] ? route.legs[0].steps : [];
+        const instruction = steps.length > 0 ? formatStepInstruction(steps[0]) : `Walk ${totalDist} meters.`;
+
+        setNavStatus(`To ${activeDest.name}: ${totalDist}m left — ${instruction}`);
+        if (instruction !== lastSpokenStep) {
+          lastSpokenStep = instruction;
+          speakText(instruction);
+        }
+        if (totalDist < 20) {
+          speakText(`You have arrived at ${activeDest.name}.`);
+          setNavStatus(`Arrived at ${activeDest.name}!`);
+          activeDest = null;
+        }
+      } catch (err) {
+        setNavStatus("Error fetching walking route.");
+      }
+    }
+
+    function startLiveNavigation(destLat = null, destLng = null, destName = "Destination") {
+      initNavMap();
+      if (!navigator.geolocation) {
+        setNavStatus("GPS not supported on this browser.");
+        return;
+      }
+      if (destLat !== null && destLng !== null) {
+        activeDest = { lat: destLat, lng: destLng, name: destName };
+        lastRouteFetchPos = null;
+        lastSpokenStep = "";
+        if (destMarker) navMap.removeLayer(destMarker);
+        destMarker = L.marker([destLat, destLng]).addTo(navMap).bindPopup(destName).openPopup();
+      }
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          if (!userMarker) {
+            userMarker = L.circleMarker([lat, lng], {
+              radius: 8,
+              fillColor: "#0F766E",
+              color: "#fff",
+              weight: 2,
+              fillOpacity: 1
+            }).addTo(navMap).bindPopup("You are here");
+          } else {
+            userMarker.setLatLng([lat, lng]);
+          }
+          navMap.setView([lat, lng], 17);
+
+          if (activeDest) {
+            if (!lastRouteFetchPos || distanceMeters(lastRouteFetchPos.lat, lastRouteFetchPos.lng, lat, lng) > 12) {
+              lastRouteFetchPos = { lat, lng };
+              updateRoute(lat, lng);
+            }
+          } else {
+            setNavStatus(`Live GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+          }
+        },
+        (err) => setNavStatus(`GPS error: ${err.message}`),
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+      );
+    }
+
+    function stopNavigation() {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      if (routeLine && navMap) {
+        navMap.removeLayer(routeLine);
+        routeLine = null;
+      }
+      if (destMarker && navMap) {
+        navMap.removeLayer(destMarker);
+        destMarker = null;
+      }
+      activeDest = null;
+      lastRouteFetchPos = null;
+      lastSpokenStep = "";
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      setNavStatus("Navigation stopped.");
+    }
+
+    async function resolveAndNavigate(rawText) {
+      const placeName = rawText
+        .toLowerCase()
+        .replace(/i want to go to|i want to go at|take me to|navigate to|go to/gi, "")
+        .trim();
+      if (!placeName) return setNavStatus("Could not understand the destination. Try again.");
+
+      setNavStatus(`Searching for: ${placeName}...`);
+      speakText(`Searching route to ${placeName}`);
+      try {
+        const geoUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(placeName + ", Indore, India")}&limit=1`;
+        const geoRes = await fetch(geoUrl);
+        const geoData = await geoRes.json();
+        if (!geoData || !geoData.length) {
+          setNavStatus(`Place not found: ${placeName}`);
+          speakText(`Sorry, I could not find ${placeName}.`);
+          return;
+        }
+        const destLat = parseFloat(geoData[0].lat);
+        const destLng = parseFloat(geoData[0].lon);
+        startLiveNavigation(destLat, destLng, placeName);
+        speakText(`Starting live navigation to ${placeName}.`);
+      } catch (err) {
+        setNavStatus("Network error while searching location.");
+        speakText("Network error while searching location.");
+      }
+    }
+
+    function searchTypedDestination() {
+      const input = document.getElementById("destInput");
+      if (input && input.value.trim()) resolveAndNavigate(input.value);
+    }
+
     function toggleHeartMenu() {
       document.getElementById("heartMenuBackdrop").classList.toggle("hidden");
       document.getElementById("heartMenuDrawer").classList.toggle("hidden");
@@ -930,6 +1117,13 @@
           ? "p-4 rounded-2xl border-2 text-left transition shadow-sm bg-teal-700 text-white border-teal-700"
           : "card-surface p-4 rounded-2xl border-2 text-left transition shadow-sm bg-white text-stone-800 border-stone-200 hover:border-teal-300";
       });
+      if (tab === "blind") {
+        setTimeout(() => {
+          initNavMap();
+          if (navMap) navMap.invalidateSize();
+          if (watchId === null) startLiveNavigation();
+        }, 150);
+      }
     }
 
     function filterBuildings() {
@@ -1279,25 +1473,21 @@
       }
     }
 
-    // Google Maps Walking Route & Nearby Landmarks
+    // Voice Destination -> In-App Live Navigation
     function startVoiceDest() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) return alert("Use Google Chrome for voice input.");
       const rec = new SR();
       rec.lang = getLang().code;
+      setNavStatus("Listening... Say a destination (e.g., Gandhi Nagar)");
+      speakText("Where would you like to go?");
       rec.onresult = (e) => {
-        document.getElementById("destInput").value = e.results[0][0].transcript;
-        openWalkingRoute();
+        const raw = e.results[0][0].transcript;
+        document.getElementById("destInput").value = raw;
+        resolveAndNavigate(raw);
       };
+      rec.onerror = (e) => setNavStatus(`Voice error: ${e.error}`);
       rec.start();
-    }
-
-    function openWalkingRoute() {
-      const dest = document.getElementById("destInput").value.trim();
-      if (!dest) return speakText("Please say or type a destination first.");
-      speakText(`Opening walking directions to ${dest} in Google Maps.`);
-      const url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=walking`;
-      window.open(url, "_blank");
     }
 
     function announceNearbyLandmarks() {
@@ -1347,7 +1537,7 @@
       let lastTap = 0;
 
       blindSection.addEventListener("touchend", (e) => {
-        if (e.target.closest("button, a, input, select")) return;
+        if (e.target.closest("button, a, input, select, #live-map")) return;
         const now = Date.now();
         const delta = now - lastTap;
         lastTap = now;
@@ -1390,7 +1580,7 @@
     }
 
     document.addEventListener("pointerdown", (e) => {
-      if (e.target.closest("input, textarea, select, button, a")) return;
+      if (e.target.closest("input, textarea, select, button, a, #live-map")) return;
 
       sosStartX = e.clientX;
       sosStartY = e.clientY;
