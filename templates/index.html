@@ -50,7 +50,7 @@
       100% { box-shadow: 0 0 0 0 rgba(15, 118, 110, 0); }
     }
     @media print {
-      header, nav, #sec-buildings, #sec-blind, label, #medicalModeToggle, #ui-disclaimer, #listenMedicalBtn, #whatsappShareBtn, #printCardBtn, #voiceLaunchBar, #helplineStrip, #heroBanner, #medLookupBox, #savedHistoryBox, #chatFab, #chatDrawer, #heartMenuBackdrop, #heartMenuDrawer {
+      header, nav, #sec-buildings, #sec-blind, label, #medicalModeToggle, #ui-disclaimer, #listenMedicalBtn, #whatsappShareBtn, #printCardBtn, #voiceLaunchBar, #helplineStrip, #heroBanner, #medLookupBox, #savedHistoryBox, #chatFab, #chatDrawer, #heartMenuBackdrop, #heartMenuDrawer, #medicalLoadingBox {
         display: none !important;
       }
       body {
@@ -387,7 +387,7 @@
           <p class="text-xs font-extrabold text-teal-900 uppercase tracking-wide">Live Map, Voice Route & Nearby Landmarks</p>
           <div class="flex gap-2">
             <input id="destInput" type="text" placeholder="Say or type e.g. Gandhi Nagar" onkeydown="if(event.key==='Enter') searchTypedDestination()" class="flex-1 px-3 py-2 border border-teal-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
-            <button onclick="startVoiceDest()" class="bg-stone-800 hover:bg-stone-900 text-white px-3 py-2 rounded-xl text-xs font-bold shrink-0">Mic</button>
+            <button id="micBtn" onclick="startVoiceDest()" class="bg-stone-800 hover:bg-stone-900 text-white px-3 py-2 rounded-xl text-xs font-bold shrink-0">Mic</button>
             <button onclick="searchTypedDestination()" class="bg-teal-700 hover:bg-teal-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">Go</button>
             <button onclick="stopNavigation()" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-2 rounded-xl text-xs font-bold shrink-0">Stop</button>
           </div>
@@ -432,6 +432,12 @@
         </div>
         <input type="file" accept="image/*" capture="environment" onchange="handleReportUpload(event)" class="hidden" />
       </label>
+
+      <!-- Loading Indicator for Report / Medicine Reading -->
+      <div id="medicalLoadingBox" class="hidden card-surface bg-teal-50 border border-teal-200 rounded-2xl p-4 flex items-center gap-3 shadow-sm">
+        <div class="w-5 h-5 border-2 border-teal-700 border-t-transparent rounded-full animate-spin shrink-0"></div>
+        <p id="medicalLoadingText" class="text-sm font-bold text-teal-900">Reading your report... please wait.</p>
+      </div>
 
       <div id="medLookupBox" class="card-surface bg-teal-50 border border-teal-200 rounded-2xl p-4 space-y-2 shadow-sm">
         <p class="text-xs font-extrabold text-teal-900 uppercase tracking-wide">Quick Medicine Lookup (No Camera Needed)</p>
@@ -786,6 +792,7 @@
     let activeDest = null;
     let lastRouteFetchPos = null;
     let lastSpokenStep = "";
+    let activeVoiceRec = null;
 
     function initNavMap() {
       const mapEl = document.getElementById("live-map");
@@ -958,6 +965,59 @@
       if (input && input.value.trim()) resolveAndNavigate(input.value);
     }
 
+    function stopVoiceDest() {
+      if (activeVoiceRec) {
+        try { activeVoiceRec.stop(); } catch (e) {}
+        activeVoiceRec = null;
+      }
+      const btn = document.getElementById("micBtn");
+      if (btn) {
+        btn.innerText = "Mic";
+        btn.className = "bg-stone-800 hover:bg-stone-900 text-white px-3 py-2 rounded-xl text-xs font-bold shrink-0";
+      }
+      setNavStatus("Microphone stopped.");
+    }
+
+    function startVoiceDest() {
+      if (activeVoiceRec) {
+        stopVoiceDest();
+        return;
+      }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return alert("Use Google Chrome for voice input.");
+
+      const rec = new SR();
+      activeVoiceRec = rec;
+      rec.lang = getLang().code;
+
+      const btn = document.getElementById("micBtn");
+      if (btn) {
+        btn.innerText = "Close Mic";
+        btn.className = "bg-rose-600 hover:bg-rose-700 text-white px-3 py-2 rounded-xl text-xs font-bold shrink-0";
+      }
+      setNavStatus("Listening... Say a destination (e.g., Gandhi Nagar)");
+      speakText("Where would you like to go?");
+
+      rec.onresult = (e) => {
+        const raw = e.results[0][0].transcript;
+        document.getElementById("destInput").value = raw;
+        stopVoiceDest();
+        resolveAndNavigate(raw);
+      };
+      rec.onerror = (e) => {
+        setNavStatus(`Voice error: ${e.error}`);
+        stopVoiceDest();
+      };
+      rec.onend = () => {
+        activeVoiceRec = null;
+        if (btn) {
+          btn.innerText = "Mic";
+          btn.className = "bg-stone-800 hover:bg-stone-900 text-white px-3 py-2 rounded-xl text-xs font-bold shrink-0";
+        }
+      };
+      rec.start();
+    }
+
     function toggleHeartMenu() {
       document.getElementById("heartMenuBackdrop").classList.toggle("hidden");
       document.getElementById("heartMenuDrawer").classList.toggle("hidden");
@@ -970,6 +1030,19 @@
         const video = document.getElementById("cameraFeed");
         if (!video.srcObject) startCamera(false);
       }
+    }
+
+    function showMedicalLoading(msg) {
+      const box = document.getElementById("medicalLoadingBox");
+      const text = document.getElementById("medicalLoadingText");
+      if (text && msg) text.innerText = msg;
+      if (box) box.classList.remove("hidden");
+      document.getElementById("medicalResultBox").classList.add("hidden");
+    }
+
+    function hideMedicalLoading() {
+      const box = document.getElementById("medicalLoadingBox");
+      if (box) box.classList.add("hidden");
     }
 
     function setMedicalMode(mode) {
@@ -1294,6 +1367,7 @@
       const medName = document.getElementById("medLookupInput").value.trim();
       if (!medName) return;
       document.getElementById("uploadLabel").innerText = "Looking up " + medName + "...";
+      showMedicalLoading("Looking up " + medName + " in " + getLang().name + "...");
       try {
         const res = await fetch("/api/analyze", {
           method: "POST",
@@ -1303,12 +1377,14 @@
         const data = await res.json();
         displayMedicalResult(data, medName, "prescription");
       } catch (err) {
+        hideMedicalLoading();
         alert("Error: " + err.message);
         setMedicalMode(currentMedicalMode);
       }
     }
 
     function displayMedicalResult(data, title, modeOverride) {
+      hideMedicalLoading();
       const mode = modeOverride || currentMedicalMode;
       lastMedicalData = data;
       document.getElementById("medicalResultBox").classList.remove("hidden");
@@ -1372,6 +1448,7 @@
       if (!file) return;
       const label = document.getElementById("uploadLabel");
       label.innerText = "Reading image carefully...";
+      showMedicalLoading("Scanning text from image (OCR)... please wait.");
 
       try {
         let ocrText = "";
@@ -1381,20 +1458,28 @@
         }
 
         label.innerText = "Preparing a simple explanation in " + getLang().name + "...";
+        showMedicalLoading("Preparing a simple explanation in " + getLang().name + "...");
 
         const reader = new FileReader();
         reader.onloadend = async () => {
-          const base64 = reader.result.split(",")[1];
-          const res = await fetch("/api/analyze", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ imageBase64: base64, mimeType: file.type || "image/png", extractedText: ocrText, mode: currentMedicalMode, language: getLang().name })
-          });
-          const data = await res.json();
-          displayMedicalResult(data, file.name, currentMedicalMode);
+          try {
+            const base64 = reader.result.split(",")[1];
+            const res = await fetch("/api/analyze", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ imageBase64: base64, mimeType: file.type || "image/png", extractedText: ocrText, mode: currentMedicalMode, language: getLang().name })
+            });
+            const data = await res.json();
+            displayMedicalResult(data, file.name, currentMedicalMode);
+          } catch (innerErr) {
+            hideMedicalLoading();
+            alert("Error: " + innerErr.message);
+            setMedicalMode(currentMedicalMode);
+          }
         };
         reader.readAsDataURL(file);
       } catch (err) {
+        hideMedicalLoading();
         alert("Error: " + err.message);
         setMedicalMode(currentMedicalMode);
       }
@@ -1479,23 +1564,6 @@
       } catch (e) {
         appendChatBubble("Network error. Please try again.", false);
       }
-    }
-
-    // Voice Destination -> In-App Live Navigation
-    function startVoiceDest() {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) return alert("Use Google Chrome for voice input.");
-      const rec = new SR();
-      rec.lang = getLang().code;
-      setNavStatus("Listening... Say a destination (e.g., Gandhi Nagar)");
-      speakText("Where would you like to go?");
-      rec.onresult = (e) => {
-        const raw = e.results[0][0].transcript;
-        document.getElementById("destInput").value = raw;
-        resolveAndNavigate(raw);
-      };
-      rec.onerror = (e) => setNavStatus(`Voice error: ${e.error}`);
-      rec.start();
     }
 
     function announceNearbyLandmarks() {
