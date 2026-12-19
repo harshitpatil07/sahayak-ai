@@ -1313,16 +1313,10 @@
       const base64 = dataUrl.split(",")[1];
 
       try {
-        let ocrText = "";
-        if (window.Tesseract) {
-          const ocrRes = await Tesseract.recognize(dataUrl, "eng");
-          ocrText = ocrRes.data.text || "";
-        }
-
         const res = await fetch("/api/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ imageBase64: base64, mimeType: "image/jpeg", extractedText: ocrText, mode: "navigation", language: getLang().name })
+          body: JSON.stringify({ imageBase64: base64, mimeType: "image/jpeg", extractedText: "", mode: "navigation", language: getLang().name })
         });
         const data = await res.json();
 
